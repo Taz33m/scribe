@@ -1,0 +1,25 @@
+[package]
+name = "scribe"
+version = "0.1.0"
+edition = "2021"
+author = ["Tazeem Mahashin"]
+description = "A deterministic, Rust-based semantic Markdown engine"
+license = "MIT"
+repository = "https://github.com/Taz33m/scribe"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+clap = { version = "4.0", features = ["derive"] }
+
+[dev-dependencies]
+pretty_assertions = "1.0"
+
+[[bin]]
+name = "scribe"
+path = "src/main.rs"
+
+[lib]
+name = "scribe"
+path = "src/lib.rs"
