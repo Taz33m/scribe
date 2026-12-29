@@ -1,206 +1,93 @@
 # Scribe
 
-<div align="center">
-  <img src="logo.png" alt="Scribe Logo" width="200" height="200">
-</div>
+A teammate renamed **Rollout** to **Rollout plan**. The old link still looks fine in the review, and the task to publish the timetable still has no owner.
 
-A deterministic, Rust-based semantic Markdown engine that parses documents into a queryable, analyzable knowledge graph and emits multiple artifacts (HTML, diagnostics, summaries) without LLMs or external APIs.
+Scribe finds both in Markdown. Fix them in your browser or run the same Rust checks in CI.
 
-## Features
+**[Open the editor ↗](https://taz33m.github.io/scribe/)**　·　[Run locally](#run-locally)　·　[Inspect the graph](graph.json)　·　[Benchmark](benchmarks/README.md)
 
-- **Streaming Lexer**: Zero-copy tokenization with source location tracking
-- **Recursive Descent Parser**: Builds explicit AST with stable node IDs
-- **Multi-pass Semantic Analysis**: Enriches syntax with meaning and relationships
-- **Knowledge Graph**: Represents semantic relationships for advanced queries
-- **Query Engine**: Visitor-based traversal with predicate matching
-- **Multiple Output Formats**: HTML, JSON, outlines, and summaries
-- **Diagnostics & Reflection**: Automated document quality analysis
-- **Custom Semantic Blocks**: Support for decisions, assumptions, constraints, TODOs
+[![Scribe highlighting lines 3 and 15 in the night train pilot, with controls to update the link and assign the task](assets/review.png)](https://taz33m.github.io/scribe/)
 
-## Architecture
+In the [sample](example.md), choose **Update link**, enter `@ops`, then choose **Assign owner**. The review clears. Open **Records** to jump to the decision or task, then save the revised Markdown or export the graph.
 
-```
-Markdown Input
-   ↓
-Lexer (tokens)
-   ↓
-Parser (syntax AST)
-   ↓
-Semantic Passes
-   ↓
-Knowledge Graph
-   ↓
-Queries / Transformations
-   ↓
-Outputs (HTML, diagnostics, summaries)
+The editor runs Rust through WebAssembly in a web worker. Files and pasted text stay in the tab. Save a copy before closing it. The editor accepts UTF-8 documents up to 256 KiB and 5,000 lines. Use the CLI for larger documents.
+
+## Run locally
+
+With [Rust and Cargo](https://rustup.rs/) installed, run
+
+```sh
+git clone --depth 1 https://github.com/Taz33m/scribe.git
+cd scribe
+cargo install --locked --path .
+scribe example.md --check
 ```
 
-## Installation
+The example deliberately exits with status **1**. Both findings point to the source.
 
-This project requires Rust to be installed. Once Rust is available:
-
-```bash
-cargo build --release
+```text
+example.md:3:9: warning: Broken local link: #rollout
+  Use #rollout-plan to link to “Rollout plan”.
+example.md:15:1: warning: TODO has no owner
+  Add an Owner: @name line to the TODO.
 ```
 
-## Usage
+Change the destination to `#rollout-plan` and put `Owner: @ops` directly below `!!! todo`. The same command now exits **0**.
 
-### Basic Processing
+| Command | Result |
+| --- | --- |
+| `scribe note.md --check` | Print findings on stderr. Exit 1 for warnings or errors, 2 for input or usage failures. |
+| `scribe note.md -f json --check > review.json` | Keep the graph even when a check fails. |
+| `scribe note.md -o note.html` | Write a standalone HTML document with a linked outline. |
+| `scribe note.md -f outline` | List headings in source order. |
+| `scribe - -f summary < note.md` | Summarize a document from stdin. |
 
-```bash
-# Process a markdown file to HTML
-./scribe input.md -o output.html
+Use `--diagnostics` to print findings alongside an export without failing the build on warnings.
 
-# Show diagnostics
-./scribe input.md --diagnostics
+## Write a decision record
 
-# Export as JSON knowledge graph
-./scribe input.md -f json -o graph.json
-```
-
-### Custom Semantic Blocks
-
-Scribe supports custom semantic blocks using the `!!!` syntax:
+Regular Markdown needs no annotations. Add a block when you want to track a specific decision, task, assumption or constraint.
 
 ```markdown
+## Ticketing
+
 !!! decision
-We will use Rust for the implementation because of its performance and safety guarantees.
-!!!
-
-!!! assumption
-The target audience has basic familiarity with Markdown syntax.
-!!!
-
-!!! constraint
-The solution must run without external dependencies or internet access.
+Keep two seats free for walk-up passengers.
 !!!
 
 !!! todo
-Owner: @team-arch
-Deadline: 2024-02-01
-Implement the lexer module with streaming support.
+Owner: @ops
+Deadline: 2027-03-05
+Publish the revised timetable.
 !!!
 ```
 
-### Query Examples
+Start each block with `!!!` and a single kind, then close it with `!!!` on a separate line. The built-in kinds are `decision`, `todo`, `assumption` and `constraint`. Scribe keeps the body as plain text and extracts fields such as owner, deadline, priority and status. A task needs a nonempty owner. Scribe does not look up accounts or verify dates.
 
-The knowledge graph enables powerful queries:
+## Query from Rust
 
 ```rust
-// Find all decisions
-let decisions = graph.find_entities_by_type("decision");
+use scribe::Scribe;
 
-// Find entities containing "performance"
-let perf_entities = graph.find_entities_by_term("performance");
-
-// Find related entities
-let related = graph.find_related_entities(&decision_id);
-
-// Find path between entities
-let path = graph.find_path(&from_id, &to_id);
+let mut engine = Scribe::new();
+let note = engine.process("# Plan\n\n!!! todo\nOwner: @ops\nPublish.\n!!!").unwrap();
+let tasks = note.graph.find_entities_by_type("todo");
+assert_eq!(tasks[0].get_metadata("owner").unwrap(), "@ops");
 ```
 
-## Core Components
+The [JSON example](graph.json) includes source positions, diagnostics and indexes. `Contains` connects a section to its subsections and records. A resolved local link creates a `References` edge to the target section. An unresolved fragment produces a diagnostic. IDs are deterministic for identical input and can change after edits.
 
-### Lexer (`src/lexer.rs`)
-- Streaming line-based tokenization
-- Zero-copy `&str` slices where possible
-- Comprehensive token types (headings, code blocks, links, custom blocks)
-- Source location preservation
+## What the checks cover
 
-### Parser (`src/parser.rs`)
-- Recursive descent parser
-- Explicit node ownership with stable IDs
-- Hierarchical section resolution
-- Error recovery and reporting
+- Scribe checks same-document fragments against its own generated heading IDs, including duplicate suffixes. It records external URLs without fetching them. Cross-file targets and raw HTML anchors are outside this check.
+- It reports skipped heading levels, empty decisions, unowned tasks and unclosed fences. A missing validation plan on an assumption is an informational hint.
+- Parsing uses pulldown-cmark. Heading and link labels are flattened to text. Links inside those labels, code and record bodies are outside the link check. The HTML exporter escapes raw HTML. It is not a GitHub preview.
+- The parser works in memory and limits nesting to 128 levels. The browser lists the first 100 findings and exports all of them to JSON.
 
-### Semantic Engine (`src/semantic.rs`)
-- Multi-pass analysis pipeline
-- Section hierarchy resolution
-- Custom block processing
-- Cross-reference resolution
-- Symbol table construction
+## Verification
 
-### Knowledge Graph (`src/graph.rs`)
-- Entity-relation model
-- Type-based indexing
-- Path finding algorithms
-- Cycle detection
-- DOT export for visualization
+The [nine-README benchmark](benchmarks/README.md) checks **99 heading locations** against an independent CommonMark parser. The initial version found zero. The current version matches all 99 with no extras. This measures heading locations on that corpus only.
 
-### Query Engine (`src/query.rs`)
-- Visitor-based traversal
-- Predicate matching
-- Aggregate operations
-- Compound queries (AND/OR/NOT)
-- Result caching
+Run `cargo test --locked` for the Rust suite. [Build and test the browser version](benchmarks/README.md#browser-checks) or inspect [GitHub Actions](https://github.com/Taz33m/scribe/actions/workflows/ci.yml).
 
-### Transformations (`src/transform.rs`)
-- HTML output with semantic styling
-- Structured outlines
-- Rule-based summaries
-- Custom transformation framework
-
-### Diagnostics (`src/diagnostics.rs`)
-- Multi-level severity (Error/Warning/Info)
-- Reflection rules for quality analysis
-- Document coherence checking
-- Structured diagnostic summaries
-
-## Design Principles
-
-1. **Determinism**: Same input always produces same output
-2. **Explicit Ownership**: No borrow checker workarounds
-3. **Zero-Copy**: Minimize allocations where possible
-4. **Testability**: Every component independently testable
-5. **Extensibility**: Plugin-friendly architecture
-
-## Testing
-
-Run the test suite:
-
-```bash
-cargo test
-```
-
-Run with specific test categories:
-
-```bash
-cargo test lexer
-cargo test parser
-cargo test semantic
-cargo test integration
-```
-
-## Performance
-
-- Handles multi-MB documents efficiently
-- Streaming lexer with O(1) memory per line
-- Incremental reprocessing support (planned)
-- No unsafe Rust in core logic
-
-## Future Extensions
-
-The core architecture is designed to support future enhancements:
-
-- Vector embeddings (optional)
-- LLM integration (optional)
-- IDE plugins
-- Collaborative editing
-- Real-time preview
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Add tests for new functionality
-4. Ensure all tests pass
-5. Submit a pull request
-
-## License
-
-MIT License - see LICENSE file for details.
-
-## Acknowledgments
-
-This project demonstrates how far deterministic systems can go when representations are designed correctly. It serves as both a practical tool and a learning vehicle for advanced Rust concepts.
+[MIT license](LICENSE)

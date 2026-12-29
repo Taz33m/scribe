@@ -1,0 +1,60 @@
+name: Scribe
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - name: Prepare Rust and WebAssembly
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default 1.96.0
+          curl -fsSL --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz
+          echo "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  /tmp/bindgen.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/bindgen"
+          tar -xzf /tmp/bindgen.tar.gz --strip-components=1 -C "$RUNNER_TEMP/bindgen"
+          echo "$RUNNER_TEMP/bindgen" >> "$GITHUB_PATH"
+      - name: Test the library and CLI
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release
+          target/release/scribe README.md --check
+      - name: Compare the pinned READMEs with independent source locations
+        run: python3 benchmarks/check.py target/release/scribe
+      - name: Build browser engine and compare it with the CLI
+        run: |
+          scripts/build-web.sh
+          node scripts/parity.mjs target/release/scribe target/corpus/*.md
+          node --check web/app.js
+          node --check web/worker.js
+      - name: Exercise the editor at desktop and phone widths
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 -m http.server 4893 -b 127.0.0.1 -d web &
+          trap 'kill $!' EXIT
+          node scripts/browser.mjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with: { path: web }
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

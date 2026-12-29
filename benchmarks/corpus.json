@@ -1,0 +1,11 @@
+[
+  {"repo": "scribe", "rev": "3002db43bd2387f73e4ff66f8d4add26619542ae", "sha256": "f6b67a69debaa9f0f32ce7a93dcfd4c174da8f3e3668fd924f4d2201846a873a", "headings": [1, 9, 20, 38, 46, 48, 61, 85, 103, 105, 111, 117, 124, 131, 138, 144, 150, 158, 175, 182, 192, 200, 204]},
+  {"repo": "Logmask-Drain", "rev": "8bbc5befb987a473dbd6cc74b5ff12e95b4a7250", "sha256": "cff851175314e25a5f2bc7db61d8fd3dea472a3dac2e1ee584b4ee2e346dfca9", "headings": [5, 19, 33, 44, 57, 68, 79, 95, 122, 138, 160, 174, 189, 201, 227, 245, 281, 319, 359, 373, 389, 393]},
+  {"repo": "learnly.sh", "rev": "b634cd5e4fb1f3b804d4aacb462e386d894fbeeb", "sha256": "0e4cfa369ac3b728f9e0a5db7f53a2a2e495684114b70a60f50b0e4e5e2b5fcb", "headings": [11, 27, 39, 53, 69, 77, 84]},
+  {"repo": "AutomatedReasoning", "rev": "500ad80b505460a0251dce94f2d0f662c892edab", "sha256": "2a99ad9f4b0347abbf6bf3e5a7b7d45d59453b646ede563af7312c2f69262fb0", "headings": [1, 26, 43, 65, 86, 100, 110, 124, 137, 160, 173, 183, 189, 196, 212, 234, 264]},
+  {"repo": "EEGazeML", "rev": "a9897e9b9bc941414ca10a41f57a2da7e6eea5e6", "sha256": "878c0551a5403d62eaf28acf2e49bef86342aef3914ccc23dd85adb6de968256", "headings": [7, 17, 70, 138]},
+  {"repo": "URP", "rev": "3b68e71b2b04809a417521e229c06536394b9f77", "sha256": "9798cca3bb2051001fbc03f1d18ead3a8c6ccec3a7b2174252e8454805b0dd4b", "headings": [1, 9, 23, 32, 58, 70]},
+  {"repo": "RPInSight", "rev": "6ece47065e4b1b0025e7504a1da919a8345d486f", "sha256": "0ce4d5bf019ad1098371b43918466ba8849c190d10b6cab54276bf4a6a053018", "headings": [1, 13, 23, 31, 37, 51, 72, 78, 91]},
+  {"repo": "vectorverse", "rev": "35a8dad1968b4e0c13b7a49337e223e556d0a31d", "sha256": "3f41e8c4c1978cf58a5df3fcef69e3bd4fb39c3b63232f33d32e831aebd82ebb", "headings": [18, 26, 49, 68, 89, 109, 118, 122]},
+  {"repo": "nifv2", "rev": "80a702a9d749dd8d66c206e3f43cbbc28118a44d", "sha256": "8d9d06beba3de497ecbe52fc80846b3c3f8325a37930ee8d3a1cc2859ffd3864", "headings": [16, 46, 69]}
+]

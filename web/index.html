@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Review Markdown in your browser. Find broken heading links, assign open tasks and export the document graph with Scribe."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Scribe — Markdown review</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="mark.svg" width="47" height="53" alt="" />Scribe</h1>
+      <nav aria-label="Document controls">
+        <a class="repo" href="https://github.com/Taz33m/scribe">GitHub ↗</a>
+        <input
+          id="file"
+          type="file"
+          accept=".md,.markdown,.txt,text/plain,text/markdown"
+          hidden
+        />
+        <button id="open" disabled>
+          <svg viewBox="0 0 24 24">
+            <path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z" /></svg
+          >Open file
+        </button>
+        <button id="save" class="dark" disabled>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          >Save .md
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="paper" aria-label="Markdown source">
+        <div class="bar">
+          <strong id="filename">night-train.md</strong>
+          <button class="text" id="reset" disabled>Reset example</button>
+        </div>
+        <div class="editor">
+          <pre id="mirror" aria-hidden="true"></pre>
+          <textarea
+            aria-label="Markdown"
+            wrap="off"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            disabled
+          ></textarea>
+        </div>
+      </section>
+      <section class="review" aria-label="Analysis">
+        <div class="bar" role="group" aria-label="Inspect document">
+          <button aria-pressed="true" data-view="review">
+            Review <span id="count">…</span>
+          </button>
+          <button aria-pressed="false" data-view="outline">Outline</button>
+          <button aria-pressed="false" data-view="records">Records</button>
+        </div>
+        <div id="panel"></div>
+      </section>
+    </main>
+    <footer>
+      <span id="status" role="status">Loading the Rust engine…</span>
+      <span class="local">Processed in this browser</span>
+      <button class="text" id="export" disabled>Export graph ↓ JSON</button>
+    </footer>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2>Replace this document?</h2>
+        <p>Save a copy first if you want to keep your edits.</p>
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="replace" class="dark">Replace</button>
+      </form>
+    </dialog>
+  </body>
+</html>
