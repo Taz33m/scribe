@@ -1,236 +1,111 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Untitled Document</title>
-    <style>
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            color: #333;
-        }
-
-        .document {
-            margin-top: 2em;
-        }
-
-        .toc {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 8px;
-            padding: 1.5em;
-            margin-bottom: 2em;
-        }
-
-        .toc h2 {
-            margin-top: 0;
-            margin-bottom: 1em;
-            font-size: 1.2em;
-            color: #495057;
-        }
-
-        .toc-list {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        .toc-list li {
-            margin: 0.5em 0;
-        }
-
-        .toc-list a {
-            color: #007bff;
-            text-decoration: none;
-        }
-
-        .toc-list a:hover {
-            text-decoration: underline;
-        }
-
-        .metadata {
-            background: #e3f2fd;
-            border-left: 4px solid #2196f3;
-            padding: 1em;
-            margin-bottom: 2em;
-            border-radius: 4px;
-        }
-
-        .metadata h2 {
-            margin-top: 0;
-            margin-bottom: 1em;
-            font-size: 1.1em;
-            color: #1976d2;
-        }
-
-        .stats p {
-            margin: 0.5em 0;
-            font-size: 0.9em;
-        }
-
-        h1, h2, h3, h4, h5, h6 {
-            color: #212529;
-            margin-top: 2em;
-            margin-bottom: 1em;
-        }
-
-        h1 { font-size: 2em; border-bottom: 2px solid #dee2e6; padding-bottom: 0.5em; }
-        h2 { font-size: 1.5em; border-bottom: 1px solid #dee2e6; padding-bottom: 0.3em; }
-        h3 { font-size: 1.25em; }
-        h4 { font-size: 1.1em; }
-        h5 { font-size: 1em; }
-        h6 { font-size: 0.9em; }
-
-        .paragraph {
-            margin: 1em 0;
-            text-align: justify;
-        }
-
-        .code-block {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 4px;
-            padding: 1em;
-            margin: 1em 0;
-            overflow-x: auto;
-            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-            font-size: 0.9em;
-        }
-
-        .code-inline {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 3px;
-            padding: 0.2em 0.4em;
-            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-            font-size: 0.9em;
-        }
-
-        .custom-block {
-            margin: 1.5em 0;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .custom-block.decision {
-            border: 1px solid #28a745;
-            background: #d4edda;
-        }
-
-        .custom-block.assumption {
-            border: 1px solid #ffc107;
-            background: #fff3cd;
-        }
-
-        .custom-block.constraint {
-            border: 1px solid #dc3545;
-            background: #f8d7da;
-        }
-
-        .custom-block.todo {
-            border: 1px solid #6c757d;
-            background: #f8f9fa;
-        }
-
-        .block-header {
-            font-weight: bold;
-            padding: 0.5em 1em;
-            background: rgba(0, 0, 0, 0.1);
-            text-transform: uppercase;
-            font-size: 0.9em;
-        }
-
-        .block-content {
-            padding: 1em;
-        }
-
-        .list {
-            margin: 1em 0;
-            padding-left: 2em;
-        }
-
-        .list-item {
-            margin: 0.5em 0;
-        }
-
-        .link {
-            color: #007bff;
-            text-decoration: none;
-        }
-
-        .link:hover {
-            text-decoration: underline;
-        }
-
-        .image {
-            max-width: 100%;
-            height: auto;
-            border-radius: 4px;
-            margin: 1em 0;
-        }
-
-        .diagnostics {
-            background: #fff3cd;
-            border: 1px solid #ffeaa7;
-            border-radius: 8px;
-            padding: 1.5em;
-            margin-top: 2em;
-        }
-
-        .diagnostics h2 {
-            margin-top: 0;
-            color: #856404;
-        }
-
-        .diagnostic {
-            margin: 1em 0;
-            padding: 0.5em;
-            border-radius: 4px;
-        }
-
-        .diagnostic.error {
-            background: #f8d7da;
-            border-left: 4px solid #dc3545;
-        }
-
-        .diagnostic.warning {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
-        }
-
-        .diagnostic.info {
-            background: #d1ecf1;
-            border-left: 4px solid #17a2b8;
-        }
-
-        .suggestion {
-            font-style: italic;
-            font-size: 0.9em;
-            margin-top: 0.5em;
-        }
-            </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night train pilot</title>
+<style>
+* { box-sizing: border-box }
+:root { --ink: #1e2b2b; --muted: #566564; --accent: #116156; --line: #dadfd9 }
+body {
+  margin: auto; max-width: 75rem; padding: clamp(1.25rem, 5vw, 4rem);
+  font: 1.0625rem/1.7 system-ui, sans-serif; color: var(--ink); background: #fffefa;
+  overflow-wrap: anywhere;
+}
+.document { max-width: 43rem; min-width: 0; margin: auto }
+.document > :first-child { margin-top: 0 }
+h1, h2, h3, h4, h5, h6 {
+  font-family: Georgia, serif; font-weight: 600; line-height: 1.17; letter-spacing: -.025em;
+  margin: 1.65em 0 .55em; scroll-margin-top: 2rem; text-wrap: balance;
+}
+h1 { font-size: clamp(2.4rem, 5vw, 3.4rem) }
+h2 { font-size: 1.95rem }
+h3 { font-size: 1.45rem }
+h4, h5, h6 { font-size: 1.2rem }
+:target { color: var(--accent) }
+p { margin: 0 0 1em }
+a { color: var(--accent); text-underline-offset: .2em }
+a:hover { text-decoration-thickness: .13em }
+hr, .metadata, .diagnostics { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0 0 }
+hr { margin-bottom: 2.5rem }
+.toc { font-size: .9rem; color: var(--muted); margin-bottom: 2rem }
+.toc details { max-height: 33vh; overflow-y: auto; padding-right: 1rem }
+.toc summary, .block-header, .diagnostic strong {
+  font: 700 .76rem/1.6 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase;
+}
+.toc summary { cursor: pointer; color: var(--ink); position: sticky; top: 0; background: #fffefa }
+.toc-list { list-style: none; margin: .6em 0; padding: 0 }
+.toc-list .toc-list { margin-left: .25rem; padding-left: 1em; border-left: 1px solid var(--line) }
+.toc-list li { margin: .48em 0; line-height: 1.45 }
+.toc-list a { color: inherit; text-decoration: none }
+.toc-list a:hover { text-decoration: underline; color: var(--accent) }
+blockquote { margin: 1.6em 0; padding-left: 1.2em; font: italic 1.2em/1.6 Georgia, serif; border-left: 2px solid var(--accent) }
+ul, ol { padding-left: 1.5em }
+li + li { margin-top: .35em }
+li::marker { color: var(--accent) }
+pre { background: #1f3032; color: #f1f5ef; padding: 1.3em; overflow-x: auto; border-radius: .35rem; line-height: 1.45 }
+code { font-family: ui-monospace, monospace; font-size: .9em }
+.code-inline { background: #eaf0ec; padding: .1em .3em; border-radius: .2em }
+img { max-width: 100%; height: auto }
+.custom-block, .diagnostic {
+  --tone: var(--accent); border-left: 3px solid var(--tone);
+  margin: 1.5rem 0; padding: 1rem 1.3rem; background: #edf5ef;
+}
+.block-header, .diagnostic strong { display: block; margin-bottom: .45rem; color: var(--tone) }
+.block-content { white-space: pre-line }
+.assumption, .warning { --tone: #81500e; background: #fbf3e1 }
+.constraint, .error { --tone: #9d3927; background: #fff0ea }
+.todo, .info { --tone: #334f8b; background: #eef2fa }
+.metadata dl { display: flex; flex-wrap: wrap; gap: 1.6rem; margin: 1.5rem 0 0 }
+.metadata dt { color: var(--muted); font-size: .82rem }
+.metadata dd { margin: 0; font: 1.6rem Georgia, serif }
+.suggestion { color: var(--muted); font-size: .9em; margin: .3rem 0 0 }
+@media screen and (min-width: 56rem) {
+  body:has(.toc) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 5vw }
+  .toc { align-self: start; position: sticky; top: 2rem; padding-top: .6rem }
+  .toc details { max-height: calc(100vh - 5rem) }
+  .document { width: 100%; margin-block: 0 }
+}
+@media print {
+  body { background: white; font-size: 11pt; padding: 0 }
+  .toc { display: none }
+  pre { white-space: pre-wrap; color: black; background: white }
+  .custom-block, .diagnostic, pre { break-inside: avoid }
+  .section { break-after: avoid }
+}
+</style>
 </head>
 <body>
-<nav class="toc">
-    <h2>Table of Contents</h2>
-    <ul class="toc-list">
-    </ul>
+<nav class="toc" aria-label="Table of contents">
+<details open><summary>Table of contents</summary>
+<ul class="toc-list">
+<li><a href="#night-train-pilot">Night train pilot</a><ul class="toc-list">
+<li><a href="#ticketing">Ticketing</a></li>
+<li><a href="#rollout-plan">Rollout plan</a></li>
+</ul>
+</li>
+</ul>
+</details>
 </nav>
-<aside class="metadata">
-    <h2>Document Information</h2>
-    <div class="stats">
-        <p>Sections: 0</p>
-        <p>Decisions: 0</p>
-        <p>Assumptions: 0</p>
-        <p>TODOs: 0</p>
-    </div>
-</aside>
 <main class="document">
+<h1 id="night-train-pilot" class="section level-1">Night train pilot</h1>
+<p class="paragraph">See the <a href="#rollout" class="link">rollout</a> before opening sales.</p>
+<h2 id="ticketing" class="section level-2">Ticketing</h2>
+<div class="custom-block decision"><div class="block-header">decision</div><div class="block-content">Keep two seats free for walk-up passengers.</div></div>
+<h2 id="rollout-plan" class="section level-2">Rollout plan</h2>
+<p class="paragraph">Test the Friday route from Albany to Montréal.</p>
+<div class="custom-block todo"><div class="block-header">todo</div><div class="block-content">Publish the revised timetable.</div></div>
+<aside class="metadata" aria-label="Document information"><dl>
+<div><dt>Sections</dt><dd>3</dd></div>
+<div><dt>Decisions</dt><dd>1</dd></div>
+<div><dt>Assumptions</dt><dd>0</dd></div>
+<div><dt>Constraints</dt><dd>0</dd></div>
+<div><dt>TODOs</dt><dd>1</dd></div>
+</dl></aside>
+<aside class="diagnostics"><h2>Diagnostics</h2>
+<div class="diagnostic warning"><strong>warning · 3:9</strong> Broken local link: #rollout<p class="suggestion">Use #rollout-plan to link to “Rollout plan”.</p></div>
+<div class="diagnostic warning"><strong>warning · 15:1</strong> TODO has no owner<p class="suggestion">Add an Owner: @name line to the TODO.</p></div>
+</aside>
 </main>
 </body>
 </html>

@@ -2,16 +2,21 @@
 name = "scribe"
 version = "0.1.0"
 edition = "2021"
-author = ["Tazeem Mahashin"]
+authors = ["Tazeem Mahashin"]
 description = "A deterministic, Rust-based semantic Markdown engine"
 license = "MIT"
 repository = "https://github.com/Taz33m/scribe"
 
 [dependencies]
+percent-encoding = "2.3"
+pulldown-cmark = { version = "0.13", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 clap = { version = "4.0", features = ["derive"] }
+same-file = "1"
 
 [dev-dependencies]
 pretty_assertions = "1.0"
@@ -23,3 +28,7 @@ path = "src/main.rs"
 [lib]
 name = "scribe"
 path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"

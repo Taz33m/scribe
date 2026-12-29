@@ -1,14 +1,25 @@
 //! Knowledge graph module - Represents semantic relationships across the document
-//! 
+//!
 //! This module provides a graph-based representation of document semantics,
 //! enabling queries, analysis, and transformations based on meaning rather than syntax.
 
-use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
 use crate::diagnostics::Diagnostic;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+
+/// Preserve public HashMap fields while emitting a reproducible key order.
+pub(crate) fn serialize_sorted<S: serde::Serializer, T: Serialize>(
+    values: &HashMap<String, T>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    values
+        .iter()
+        .collect::<BTreeMap<_, _>>()
+        .serialize(serializer)
+}
 
 /// Unique identifier for entities in the knowledge graph
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct EntityId(pub String);
 
 impl EntityId {
@@ -18,7 +29,7 @@ impl EntityId {
 }
 
 /// Unique identifier for relations in the knowledge graph
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct RelationId(pub String);
 
 impl RelationId {
@@ -61,6 +72,7 @@ pub struct Entity {
     pub id: EntityId,
     pub entity_type: EntityType,
     pub content: String,
+    #[serde(serialize_with = "serialize_sorted")]
     pub metadata: HashMap<String, String>,
     pub location: Option<Location>,
 }
@@ -77,7 +89,7 @@ impl Entity {
             "reference" => EntityType::Reference,
             _ => EntityType::Custom(entity_type),
         };
-        
+
         Self {
             id,
             entity_type,
@@ -115,15 +127,16 @@ impl Entity {
 
     /// Get all metadata keys
     pub fn metadata_keys(&self) -> Vec<&String> {
-        self.metadata.keys().collect()
+        let mut keys: Vec<_> = self.metadata.keys().collect();
+        keys.sort();
+        keys
     }
 
     /// Get content preview (first N characters)
     pub fn content_preview(&self, max_length: usize) -> String {
-        if self.content.len() <= max_length {
-            self.content.clone()
-        } else {
-            format!("{}...", &self.content[..max_length])
+        match self.content.char_indices().nth(max_length) {
+            None => self.content.clone(),
+            Some((offset, _)) => format!("{}...", &self.content[..offset]),
         }
     }
 
@@ -171,6 +184,7 @@ pub struct Relation {
     pub from: EntityId,
     pub to: EntityId,
     pub relation_type: RelationType,
+    #[serde(serialize_with = "serialize_sorted")]
     pub metadata: HashMap<String, String>,
 }
 
@@ -185,7 +199,7 @@ impl Relation {
             "follows" => RelationType::Follows,
             _ => RelationType::Custom(relation_type),
         };
-        
+
         Self {
             id,
             from,
@@ -229,45 +243,57 @@ impl Location {
 /// Knowledge graph representing semantic relationships
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KnowledgeGraph {
-    entities: HashMap<EntityId, Entity>,
-    relations: HashMap<RelationId, Relation>,
+    entities: BTreeMap<EntityId, Entity>,
+    relations: BTreeMap<RelationId, Relation>,
     diagnostics: Vec<Diagnostic>,
-    entity_index: HashMap<String, Vec<EntityId>>, // Type-based index
-    relation_index: HashMap<String, Vec<RelationId>>, // Type-based index
+    entity_index: BTreeMap<String, Vec<EntityId>>, // Type-based index
+    relation_index: BTreeMap<String, Vec<RelationId>>, // Type-based index
 }
 
 impl KnowledgeGraph {
     /// Create a new empty knowledge graph
     pub fn new() -> Self {
         Self {
-            entities: HashMap::new(),
-            relations: HashMap::new(),
+            entities: BTreeMap::new(),
+            relations: BTreeMap::new(),
             diagnostics: Vec::new(),
-            entity_index: HashMap::new(),
-            relation_index: HashMap::new(),
+            entity_index: BTreeMap::new(),
+            relation_index: BTreeMap::new(),
         }
     }
 
     /// Add an entity to the graph
     pub fn add_entity(&mut self, entity: Entity) {
         let entity_type = entity.type_string().to_string();
-        
-        // Add to type index
-        self.entity_index.entry(entity_type.clone()).or_insert_with(Vec::new).push(entity.id.clone());
-        
-        // Add entity
-        self.entities.insert(entity.id.clone(), entity);
+
+        let key = entity.id.clone();
+        if let Some(old) = self.entities.insert(key.clone(), entity) {
+            if old.type_string() == entity_type {
+                return;
+            }
+            if let Some(ids) = self.entity_index.get_mut(old.type_string()) {
+                ids.retain(|id| *id != key);
+            }
+        }
+        self.entity_index.entry(entity_type).or_default().push(key);
     }
 
     /// Add a relation to the graph
     pub fn add_relation(&mut self, relation: Relation) {
         let relation_type = relation.type_string().to_string();
-        
-        // Add to type index
-        self.relation_index.entry(relation_type.clone()).or_insert_with(Vec::new).push(relation.id.clone());
-        
-        // Add relation
-        self.relations.insert(relation.id.clone(), relation);
+        let key = relation.id.clone();
+        if let Some(old) = self.relations.insert(key.clone(), relation) {
+            if old.type_string() == relation_type {
+                return;
+            }
+            if let Some(ids) = self.relation_index.get_mut(old.type_string()) {
+                ids.retain(|id| *id != key);
+            }
+        }
+        self.relation_index
+            .entry(relation_type)
+            .or_default()
+            .push(key);
     }
 
     /// Get an entity by ID
@@ -329,18 +355,18 @@ impl KnowledgeGraph {
 
     /// Find related entities (both incoming and outgoing)
     pub fn find_related_entities(&self, entity_id: &EntityId) -> Vec<&Entity> {
-        let mut related_ids = HashSet::new();
-        
+        let mut related_ids = BTreeSet::new();
+
         // Outgoing relations
         for relation in self.find_outgoing_relations(entity_id) {
             related_ids.insert(&relation.to);
         }
-        
+
         // Incoming relations
         for relation in self.find_incoming_relations(entity_id) {
             related_ids.insert(&relation.from);
         }
-        
+
         related_ids
             .iter()
             .filter_map(|id| self.entities.get(id))
@@ -369,101 +395,85 @@ impl KnowledgeGraph {
             .collect()
     }
 
-    /// Get the path between two entities (if one exists)
+    /// Find a shortest directed path without recursing through arbitrary link chains.
     pub fn find_path(&self, from: &EntityId, to: &EntityId) -> Option<Vec<EntityId>> {
-        let mut visited = HashSet::new();
-        let mut path = Vec::new();
-        
-        if self.dfs_path(from, to, &mut visited, &mut path) {
-            Some(path)
-        } else {
-            None
-        }
-    }
-
-    fn dfs_path(
-        &self,
-        current: &EntityId,
-        target: &EntityId,
-        visited: &mut HashSet<EntityId>,
-        path: &mut Vec<EntityId>,
-    ) -> bool {
-        if visited.contains(current) {
-            return false;
-        }
-        
-        visited.insert(current.clone());
-        path.push(current.clone());
-        
-        if current == target {
-            return true;
-        }
-        
-        // Check outgoing relations
-        for relation in self.find_outgoing_relations(current) {
-            if self.dfs_path(&relation.to, target, visited, path) {
-                return true;
+        let start = &self.get_entity(from)?.id;
+        self.get_entity(to)?;
+        let edges = self.adjacency(false, false);
+        let mut previous = HashMap::from([(start, start)]);
+        let mut queue = VecDeque::from([start]);
+        while let Some(mut node) = queue.pop_front() {
+            if node == to {
+                let mut path = vec![node.clone()];
+                while node != start {
+                    node = previous[node];
+                    path.push(node.clone());
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for &next in edges.get(node).into_iter().flatten() {
+                if !previous.contains_key(next) {
+                    previous.insert(next, node);
+                    queue.push_back(next);
+                }
             }
         }
-        
-        path.pop();
-        false
+        None
     }
 
-    /// Check for cycles in the graph
+    fn adjacency(
+        &self,
+        undirected: bool,
+        containment_only: bool,
+    ) -> HashMap<&EntityId, Vec<&EntityId>> {
+        let mut edges: HashMap<_, Vec<_>> = HashMap::new();
+        for relation in self.relations() {
+            if containment_only && !relation.is_type("contains") {
+                continue;
+            }
+            if self.entities.contains_key(&relation.from)
+                && self.entities.contains_key(&relation.to)
+            {
+                edges.entry(&relation.from).or_default().push(&relation.to);
+                if undirected {
+                    edges.entry(&relation.to).or_default().push(&relation.from);
+                }
+            }
+        }
+        edges
+    }
+
+    /// Check for cycles across all edge types, including legitimate cross-links.
     pub fn detect_cycles(&self) -> Vec<Vec<EntityId>> {
+        self.cycles(false)
+    }
+
+    fn cycles(&self, containment_only: bool) -> Vec<Vec<EntityId>> {
+        let edges = self.adjacency(false, containment_only);
         let mut cycles = Vec::new();
         let mut visited = HashSet::new();
-        let mut recursion_stack = HashSet::new();
-        let mut path = Vec::new();
-        
-        for entity_id in self.entities.keys() {
-            if !visited.contains(entity_id) {
-                if let Some(cycle) = self.detect_cycle_dfs(
-                    entity_id,
-                    &mut visited,
-                    &mut recursion_stack,
-                    &mut path,
-                ) {
-                    cycles.push(cycle);
+        let mut active = HashMap::new();
+        let mut path: Vec<EntityId> = Vec::new();
+        for root in self.entities.keys() {
+            let mut stack = vec![(root, false)];
+            while let Some((node, exiting)) = stack.pop() {
+                if exiting {
+                    active.remove(node);
+                    path.pop();
+                } else if let Some(&idx) = active.get(node) {
+                    cycles.push(path[idx..].to_vec());
+                } else if visited.insert(node) {
+                    active.insert(node, path.len());
+                    path.push(node.clone());
+                    stack.push((node, true));
+                    if let Some(next) = edges.get(node) {
+                        stack.extend(next.iter().rev().map(|&child| (child, false)));
+                    }
                 }
             }
         }
-        
         cycles
-    }
-
-    fn detect_cycle_dfs(
-        &self,
-        entity_id: &EntityId,
-        visited: &mut HashSet<EntityId>,
-        recursion_stack: &mut HashSet<EntityId>,
-        path: &mut Vec<EntityId>,
-    ) -> Option<Vec<EntityId>> {
-        visited.insert(entity_id.clone());
-        recursion_stack.insert(entity_id.clone());
-        path.push(entity_id.clone());
-        
-        for relation in self.find_outgoing_relations(entity_id) {
-            if !visited.contains(&relation.to) {
-                if let Some(cycle) = self.detect_cycle_dfs(
-                    &relation.to,
-                    visited,
-                    recursion_stack,
-                    path,
-                ) {
-                    return Some(cycle);
-                }
-            } else if recursion_stack.contains(&relation.to) {
-                // Found a cycle
-                let cycle_start = path.iter().position(|id| id == &relation.to).unwrap();
-                return Some(path[cycle_start..].to_vec());
-            }
-        }
-        
-        recursion_stack.remove(entity_id);
-        path.pop();
-        None
     }
 
     /// Add a diagnostic to the graph
@@ -478,12 +488,12 @@ impl KnowledgeGraph {
 
     /// Get statistics about the graph
     pub fn stats(&self) -> GraphStats {
-        let mut stats = GraphStats::default();
-        
-        stats.total_entities = self.entities.len();
-        stats.total_relations = self.relations.len();
-        stats.total_diagnostics = self.diagnostics.len();
-        
+        let mut stats = GraphStats {
+            total_entities: self.entities.len(),
+            total_relations: self.relations.len(),
+            total_diagnostics: self.diagnostics.len(),
+            ..GraphStats::default()
+        };
         // Count by type
         for (entity_type, ids) in &self.entity_index {
             match entity_type.as_str() {
@@ -495,40 +505,29 @@ impl KnowledgeGraph {
                 _ => {}
             }
         }
-        
-        // Calculate connectivity
-        let mut connected_components = 0;
+
+        let edges = self.adjacency(true, false);
         let mut visited = HashSet::new();
-        
-        for entity_id in self.entities.keys() {
-            if !visited.contains(entity_id) {
-                connected_components += 1;
-                self.mark_connected_component(entity_id, &mut visited);
+        for root in self.entities.keys() {
+            if visited.insert(root) {
+                stats.connected_components += 1;
+                let mut stack = vec![root];
+                while let Some(node) = stack.pop() {
+                    for &other in edges.get(node).into_iter().flatten() {
+                        if visited.insert(other) {
+                            stack.push(other);
+                        }
+                    }
+                }
             }
         }
-        
-        stats.connected_components = connected_components;
-        
         stats
-    }
-
-    fn mark_connected_component(&self, entity_id: &EntityId, visited: &mut HashSet<EntityId>) {
-        if visited.contains(entity_id) {
-            return;
-        }
-        
-        visited.insert(entity_id.clone());
-        
-        // Visit all related entities
-        for related_id in self.find_related_entities(entity_id).iter().map(|e| &e.id) {
-            self.mark_connected_component(related_id, visited);
-        }
     }
 
     /// Validate the graph structure
     pub fn validate(&self) -> Vec<String> {
         let mut errors = Vec::new();
-        
+
         // Check for dangling relations
         for relation in self.relations.values() {
             if !self.entities.contains_key(&relation.from) {
@@ -537,7 +536,7 @@ impl KnowledgeGraph {
                     relation.id.0, relation.from.0
                 ));
             }
-            
+
             if !self.entities.contains_key(&relation.to) {
                 errors.push(format!(
                     "Relation {} references non-existent target entity {}",
@@ -545,26 +544,37 @@ impl KnowledgeGraph {
                 ));
             }
         }
-        
-        // Check for cycles
-        let cycles = self.detect_cycles();
+
+        // Reciprocal hyperlinks are valid. Only containment must be acyclic.
+        let cycles = self.cycles(true);
         if !cycles.is_empty() {
             errors.push(format!("Found {} cycles in the graph", cycles.len()));
         }
-        
+
         errors
     }
 
     /// Export graph to DOT format for visualization
     pub fn to_dot(&self) -> String {
+        fn quote(value: &str) -> String {
+            value
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "\\n")
+                .replace('\r', "\\r")
+        }
         let mut dot = String::new();
         dot.push_str("digraph knowledge_graph {\n");
         dot.push_str("    rankdir=TB;\n");
         dot.push_str("    node [shape=box, style=filled];\n\n");
-        
+
         // Add entities
         for entity in self.entities.values() {
-            let label = format!("{}\\n{}", entity.type_string(), entity.content_preview(30));
+            let label = format!(
+                "{}\\n{}",
+                quote(entity.type_string()),
+                quote(&entity.content_preview(30))
+            );
             let color = match entity.entity_type {
                 EntityType::Section => "lightblue",
                 EntityType::Decision => "lightgreen",
@@ -573,15 +583,17 @@ impl KnowledgeGraph {
                 EntityType::Todo => "lightgray",
                 _ => "white",
             };
-            
+
             dot.push_str(&format!(
                 "    \"{}\" [label=\"{}\", fillcolor={}];\n",
-                entity.id.0, label, color
+                quote(&entity.id.0),
+                label,
+                color
             ));
         }
-        
-        dot.push_str("\n");
-        
+
+        dot.push('\n');
+
         // Add relations
         for relation in self.relations.values() {
             let color = match relation.relation_type {
@@ -591,13 +603,16 @@ impl KnowledgeGraph {
                 RelationType::Affects => "orange",
                 _ => "black",
             };
-            
+
             dot.push_str(&format!(
                 "    \"{}\" -> \"{}\" [label=\"{}\", color={}];\n",
-                relation.from.0, relation.to.0, relation.type_string(), color
+                quote(&relation.from.0),
+                quote(&relation.to.0),
+                quote(relation.type_string()),
+                color
             ));
         }
-        
+
         dot.push_str("}\n");
         dot
     }
@@ -634,7 +649,7 @@ mod tests {
             "section".to_string(),
             "Test Section".to_string(),
         );
-        
+
         assert_eq!(entity.id.0, "test");
         assert_eq!(entity.type_string(), "section");
         assert_eq!(entity.content, "Test Section");
@@ -643,17 +658,17 @@ mod tests {
     #[test]
     fn test_knowledge_graph_basic_operations() {
         let mut graph = KnowledgeGraph::new();
-        
+
         let entity = Entity::new(
             EntityId("section1".to_string()),
             "section".to_string(),
             "Section 1".to_string(),
         );
-        
+
         graph.add_entity(entity);
-        
+
         assert_eq!(graph.entities().count(), 1);
-        
+
         let sections = graph.find_entities_by_type("section");
         assert_eq!(sections.len(), 1);
         assert_eq!(sections[0].content, "Section 1");
@@ -662,33 +677,33 @@ mod tests {
     #[test]
     fn test_relations() {
         let mut graph = KnowledgeGraph::new();
-        
+
         let entity1 = Entity::new(
             EntityId("section1".to_string()),
             "section".to_string(),
             "Section 1".to_string(),
         );
-        
+
         let entity2 = Entity::new(
             EntityId("section2".to_string()),
             "section".to_string(),
             "Section 2".to_string(),
         );
-        
+
         graph.add_entity(entity1);
         graph.add_entity(entity2);
-        
+
         let relation = Relation::new(
             RelationId("rel1".to_string()),
             EntityId("section1".to_string()),
             EntityId("section2".to_string()),
             "contains".to_string(),
         );
-        
+
         graph.add_relation(relation);
-        
+
         assert_eq!(graph.relations().count(), 1);
-        
+
         let contains_relations = graph.find_relations_by_type("contains");
         assert_eq!(contains_relations.len(), 1);
     }
@@ -696,31 +711,31 @@ mod tests {
     #[test]
     fn test_related_entities() {
         let mut graph = KnowledgeGraph::new();
-        
+
         let entity1 = Entity::new(
             EntityId("section1".to_string()),
             "section".to_string(),
             "Section 1".to_string(),
         );
-        
+
         let entity2 = Entity::new(
             EntityId("section2".to_string()),
             "section".to_string(),
             "Section 2".to_string(),
         );
-        
+
         graph.add_entity(entity1);
         graph.add_entity(entity2);
-        
+
         let relation = Relation::new(
             RelationId("rel1".to_string()),
             EntityId("section1".to_string()),
             EntityId("section2".to_string()),
             "contains".to_string(),
         );
-        
+
         graph.add_relation(relation);
-        
+
         let related = graph.find_related_entities(&EntityId("section1".to_string()));
         assert_eq!(related.len(), 1);
         assert_eq!(related[0].id.0, "section2");
@@ -729,22 +744,22 @@ mod tests {
     #[test]
     fn test_graph_stats() {
         let mut graph = KnowledgeGraph::new();
-        
+
         let section = Entity::new(
             EntityId("section1".to_string()),
             "section".to_string(),
             "Section 1".to_string(),
         );
-        
+
         let decision = Entity::new(
             EntityId("decision1".to_string()),
             "decision".to_string(),
             "Decision 1".to_string(),
         );
-        
+
         graph.add_entity(section);
         graph.add_entity(decision);
-        
+
         let stats = graph.stats();
         assert_eq!(stats.total_entities, 2);
         assert_eq!(stats.sections, 1);
@@ -754,15 +769,15 @@ mod tests {
     #[test]
     fn test_dot_export() {
         let mut graph = KnowledgeGraph::new();
-        
+
         let entity = Entity::new(
             EntityId("section1".to_string()),
             "section".to_string(),
             "Section 1".to_string(),
         );
-        
+
         graph.add_entity(entity);
-        
+
         let dot = graph.to_dot();
         assert!(dot.contains("digraph knowledge_graph"));
         assert!(dot.contains("section1"));

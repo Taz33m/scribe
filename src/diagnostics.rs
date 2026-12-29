@@ -1,5 +1,5 @@
 //! Diagnostics and reflection module - Provides critique and analysis of documents
-//! 
+//!
 //! This module implements diagnostic collection and reflection passes that
 //! analyze document quality, structure, and semantic coherence.
 
@@ -102,15 +102,15 @@ impl Diagnostic {
     /// Get a formatted string representation
     pub fn format(&self) -> String {
         let mut result = format!("{}: {}", self.severity.as_str(), self.message);
-        
+
         if let Some((line, column)) = self.location {
             result.push_str(&format!(" (at line {}, column {})", line, column));
         }
-        
+
         if let Some(suggestion) = &self.suggestion {
             result.push_str(&format!("\n  Suggestion: {}", suggestion));
         }
-        
+
         result
     }
 }
@@ -139,20 +139,50 @@ impl DiagnosticCollector {
             Severity::Warning => self.warning_count += 1,
             Severity::Info => self.info_count += 1,
         }
-        
+
         self.diagnostics.push(diagnostic);
     }
 
-    pub fn add_error(&mut self, message: String, location: Option<(usize, usize)>, suggestion: Option<String>) {
-        self.add_diagnostic(Diagnostic::new(Severity::Error, message, location, suggestion));
+    pub fn add_error(
+        &mut self,
+        message: String,
+        location: Option<(usize, usize)>,
+        suggestion: Option<String>,
+    ) {
+        self.add_diagnostic(Diagnostic::new(
+            Severity::Error,
+            message,
+            location,
+            suggestion,
+        ));
     }
 
-    pub fn add_warning(&mut self, message: String, location: Option<(usize, usize)>, suggestion: Option<String>) {
-        self.add_diagnostic(Diagnostic::new(Severity::Warning, message, location, suggestion));
+    pub fn add_warning(
+        &mut self,
+        message: String,
+        location: Option<(usize, usize)>,
+        suggestion: Option<String>,
+    ) {
+        self.add_diagnostic(Diagnostic::new(
+            Severity::Warning,
+            message,
+            location,
+            suggestion,
+        ));
     }
 
-    pub fn add_info(&mut self, message: String, location: Option<(usize, usize)>, suggestion: Option<String>) {
-        self.add_diagnostic(Diagnostic::new(Severity::Info, message, location, suggestion));
+    pub fn add_info(
+        &mut self,
+        message: String,
+        location: Option<(usize, usize)>,
+        suggestion: Option<String>,
+    ) {
+        self.add_diagnostic(Diagnostic::new(
+            Severity::Info,
+            message,
+            location,
+            suggestion,
+        ));
     }
 
     pub fn diagnostics(&self) -> &Vec<Diagnostic> {
@@ -197,10 +227,7 @@ impl DiagnosticCollector {
 
     /// Get diagnostics by tag
     pub fn by_tag(&self, tag: &str) -> Vec<&Diagnostic> {
-        self.diagnostics
-            .iter()
-            .filter(|d| d.has_tag(tag))
-            .collect()
+        self.diagnostics.iter().filter(|d| d.has_tag(tag)).collect()
     }
 
     /// Clear all diagnostics
@@ -240,7 +267,7 @@ impl ReflectionPass {
             Box::new(DecisionQualityRule::new()),
             Box::new(DocumentCoherenceRule::new()),
         ];
-        
+
         Self { rules }
     }
 
@@ -248,13 +275,17 @@ impl ReflectionPass {
         self.rules.push(rule);
     }
 
-    pub fn analyze(&self, ast: &crate::ast::AST, graph: &crate::graph::KnowledgeGraph) -> Vec<Diagnostic> {
+    pub fn analyze(
+        &self,
+        ast: &crate::ast::AST,
+        graph: &crate::graph::KnowledgeGraph,
+    ) -> Vec<Diagnostic> {
         let mut collector = DiagnosticCollector::new();
-        
+
         for rule in &self.rules {
             rule.check(ast, graph, &mut collector);
         }
-        
+
         collector.into_diagnostics()
     }
 }
@@ -267,13 +298,24 @@ impl Default for ReflectionPass {
 
 /// Trait for reflection rules
 pub trait ReflectionRule {
-    fn check(&self, ast: &crate::ast::AST, graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector);
+    fn check(
+        &self,
+        ast: &crate::ast::AST,
+        graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    );
 }
 
 /// Rule that checks section structure
 pub struct SectionStructureRule {
     max_section_depth: usize,
     min_content_length: usize,
+}
+
+impl Default for SectionStructureRule {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SectionStructureRule {
@@ -286,18 +328,29 @@ impl SectionStructureRule {
 }
 
 impl ReflectionRule for SectionStructureRule {
-    fn check(&self, ast: &crate::ast::AST, _graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
+    fn check(
+        &self,
+        ast: &crate::ast::AST,
+        _graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
         let sections = ast.section_hierarchy();
-        
+
         // Check for missing heading levels
         let mut last_level = 0;
         for section in &sections {
             if let Some(level) = section.section_level() {
                 if level > last_level + 1 {
                     diagnostics.add_warning(
-                        format!("Skipped heading level: jumped from {} to {}", last_level, level),
+                        format!(
+                            "Skipped heading level: jumped from {} to {}",
+                            last_level, level
+                        ),
                         section.location.map(|loc| (loc.line, loc.column)),
-                        Some("Consider adding intermediate headings for better structure".to_string()),
+                        Some(
+                            "Consider adding intermediate headings for better structure"
+                                .to_string(),
+                        ),
                     );
                 }
                 last_level = level;
@@ -338,6 +391,12 @@ pub struct ContentLengthRule {
     min_section_content: usize,
 }
 
+impl Default for ContentLengthRule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ContentLengthRule {
     pub fn new() -> Self {
         Self {
@@ -348,7 +407,12 @@ impl ContentLengthRule {
 }
 
 impl ReflectionRule for ContentLengthRule {
-    fn check(&self, ast: &crate::ast::AST, _graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
+    fn check(
+        &self,
+        ast: &crate::ast::AST,
+        _graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
         // Check paragraph lengths
         let paragraphs = ast.find_nodes_by_type(&crate::ast::NodeType::Paragraph);
         for paragraph in paragraphs {
@@ -370,7 +434,9 @@ impl ReflectionRule for ContentLengthRule {
                 diagnostics.add_info(
                     "Section has very little content".to_string(),
                     section.location.map(|loc| (loc.line, loc.column)),
-                    Some("Consider adding more detail or combining with another section".to_string()),
+                    Some(
+                        "Consider adding more detail or combining with another section".to_string(),
+                    ),
                 );
             }
         }
@@ -380,6 +446,12 @@ impl ReflectionRule for ContentLengthRule {
 /// Rule that validates links and references
 pub struct LinkValidationRule;
 
+impl Default for LinkValidationRule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl LinkValidationRule {
     pub fn new() -> Self {
         Self
@@ -387,41 +459,28 @@ impl LinkValidationRule {
 }
 
 impl ReflectionRule for LinkValidationRule {
-    fn check(&self, ast: &crate::ast::AST, graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
-        // Check for broken references
-        let entities = graph.entities();
-        let mut referenced_entities = std::collections::HashSet::new();
-        
-        // Collect all referenced entities
-        for relation in graph.relations() {
-            if relation.type_string() == "references" {
-                referenced_entities.insert(&relation.to);
+    fn check(
+        &self,
+        _ast: &crate::ast::AST,
+        graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
+        // Parsed broken links have no target and therefore no graph edge.
+        for diagnostic in graph.diagnostics() {
+            if diagnostic.code.as_deref() == Some("broken-anchor") {
+                diagnostics.add_diagnostic(diagnostic.clone());
             }
         }
-        
-        // Find unreferenced important entities
-        for entity in entities {
-            if entity.is_type("decision") || entity.is_type("assumption") {
-                if !referenced_entities.contains(&entity.id) {
-                    diagnostics.add_info(
-                        format!("{} is not referenced anywhere", entity.type_string()),
-                        entity.location.map(|loc| (loc.line, loc.column)),
-                        Some("Consider referencing this important element in other parts of the document".to_string()),
-                    );
-                }
-            }
-        }
-
-        // Check for orphaned references
-        for relation in graph.relations() {
-            if relation.type_string() == "references" {
-                if graph.get_entity(&relation.to).is_none() {
-                    diagnostics.add_error(
-                        "Reference points to non-existent entity".to_string(),
-                        None,
-                        Some("Check that all referenced sections and blocks exist".to_string()),
-                    );
-                }
+        for relation in graph.find_relations_by_type("references") {
+            if graph.get_entity(&relation.to).is_none() {
+                diagnostics.add_error(
+                    "Reference points to non-existent entity".into(),
+                    graph
+                        .get_entity(&relation.from)
+                        .and_then(|source| source.location)
+                        .map(|loc| (loc.line, loc.column)),
+                    Some("Check that all referenced sections and blocks exist".into()),
+                );
             }
         }
     }
@@ -430,6 +489,12 @@ impl ReflectionRule for LinkValidationRule {
 /// Rule that checks TODO completeness
 pub struct TodoCompletenessRule;
 
+impl Default for TodoCompletenessRule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TodoCompletenessRule {
     pub fn new() -> Self {
         Self
@@ -437,35 +502,36 @@ impl TodoCompletenessRule {
 }
 
 impl ReflectionRule for TodoCompletenessRule {
-    fn check(&self, ast: &crate::ast::AST, _graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
+    fn check(
+        &self,
+        ast: &crate::ast::AST,
+        _graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
         let todos = ast.find_custom_blocks("todo");
-        
+
         for todo in todos {
             if let Some(content) = &todo.content {
                 let content_lower = content.to_lowercase();
-                
+                let fields = crate::semantic::block_metadata(content);
                 // Check for missing ownership
-                if !content_lower.contains("owner") && 
-                   !content_lower.contains("assign") && 
-                   !content_lower.contains("responsible") {
+                if !fields.contains_key("owner") {
                     diagnostics.add_warning(
                         "TODO item lacks ownership information".to_string(),
                         todo.location.map(|loc| (loc.line, loc.column)),
                         Some("Consider assigning an owner to this TODO".to_string()),
                     );
                 }
-                
+
                 // Check for missing deadline
-                if !content_lower.contains("due") && 
-                   !content_lower.contains("deadline") && 
-                   !content_lower.contains("by") {
+                if !fields.contains_key("deadline") {
                     diagnostics.add_info(
                         "TODO item lacks deadline".to_string(),
                         todo.location.map(|loc| (loc.line, loc.column)),
                         Some("Consider adding a deadline for better tracking".to_string()),
                     );
                 }
-                
+
                 // Check for vague descriptions
                 let vague_words = ["fix", "implement", "add", "update", "check"];
                 for word in &vague_words {
@@ -473,7 +539,10 @@ impl ReflectionRule for TodoCompletenessRule {
                         diagnostics.add_info(
                             "TODO description could be more specific".to_string(),
                             todo.location.map(|loc| (loc.line, loc.column)),
-                            Some("Consider adding more specific details about what needs to be done".to_string()),
+                            Some(
+                                "Consider adding more specific details about what needs to be done"
+                                    .to_string(),
+                            ),
                         );
                         break;
                     }
@@ -486,6 +555,12 @@ impl ReflectionRule for TodoCompletenessRule {
 /// Rule that checks decision quality
 pub struct DecisionQualityRule;
 
+impl Default for DecisionQualityRule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DecisionQualityRule {
     pub fn new() -> Self {
         Self
@@ -493,40 +568,48 @@ impl DecisionQualityRule {
 }
 
 impl ReflectionRule for DecisionQualityRule {
-    fn check(&self, ast: &crate::ast::AST, _graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
+    fn check(
+        &self,
+        ast: &crate::ast::AST,
+        _graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
         let decisions = ast.find_custom_blocks("decision");
-        
+
         for decision in decisions {
             if let Some(content) = &decision.content {
                 let content_lower = content.to_lowercase();
-                
+
                 // Check for rationale
-                if !content_lower.contains("because") && 
-                   !content_lower.contains("reason") && 
-                   !content_lower.contains("since") && 
-                   !content_lower.contains("due to") {
+                if !content_lower.contains("because")
+                    && !content_lower.contains("reason")
+                    && !content_lower.contains("since")
+                    && !content_lower.contains("due to")
+                {
                     diagnostics.add_info(
                         "Decision lacks clear rationale".to_string(),
                         decision.location.map(|loc| (loc.line, loc.column)),
                         Some("Consider adding the reasoning behind this decision".to_string()),
                     );
                 }
-                
+
                 // Check for impact assessment
-                if !content_lower.contains("impact") && 
-                   !content_lower.contains("affect") && 
-                   !content_lower.contains("result") {
+                if !content_lower.contains("impact")
+                    && !content_lower.contains("affect")
+                    && !content_lower.contains("result")
+                {
                     diagnostics.add_info(
                         "Decision lacks impact assessment".to_string(),
                         decision.location.map(|loc| (loc.line, loc.column)),
                         Some("Consider documenting the impact of this decision".to_string()),
                     );
                 }
-                
+
                 // Check for alternatives considered
-                if !content_lower.contains("alternative") && 
-                   !content_lower.contains("option") && 
-                   !content_lower.contains("instead") {
+                if !content_lower.contains("alternative")
+                    && !content_lower.contains("option")
+                    && !content_lower.contains("instead")
+                {
                     diagnostics.add_info(
                         "Decision doesn't mention alternatives".to_string(),
                         decision.location.map(|loc| (loc.line, loc.column)),
@@ -544,23 +627,34 @@ pub struct DocumentCoherenceRule {
     min_decision_ratio: f64,
 }
 
+impl Default for DocumentCoherenceRule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DocumentCoherenceRule {
     pub fn new() -> Self {
         Self {
-            max_todo_ratio: 0.3, // Max 30% TODOs
+            max_todo_ratio: 0.3,      // Max 30% TODOs
             min_decision_ratio: 0.05, // Min 5% decisions
         }
     }
 }
 
 impl ReflectionRule for DocumentCoherenceRule {
-    fn check(&self, _ast: &crate::ast::AST, graph: &crate::graph::KnowledgeGraph, diagnostics: &mut DiagnosticCollector) {
+    fn check(
+        &self,
+        _ast: &crate::ast::AST,
+        graph: &crate::graph::KnowledgeGraph,
+        diagnostics: &mut DiagnosticCollector,
+    ) {
         let stats = graph.stats();
-        
+
         if stats.total_entities > 0 {
             let todo_ratio = stats.todos as f64 / stats.total_entities as f64;
             let decision_ratio = stats.decisions as f64 / stats.total_entities as f64;
-            
+
             if todo_ratio > self.max_todo_ratio {
                 diagnostics.add_warning(
                     format!("High ratio of TODO items: {:.1}%", todo_ratio * 100.0),
@@ -568,7 +662,7 @@ impl ReflectionRule for DocumentCoherenceRule {
                     Some("Consider addressing some TODOs or moving them to a separate tracking system".to_string()),
                 );
             }
-            
+
             if decision_ratio < self.min_decision_ratio && stats.sections > 5 {
                 diagnostics.add_info(
                     "Document has few recorded decisions".to_string(),
@@ -577,13 +671,18 @@ impl ReflectionRule for DocumentCoherenceRule {
                 );
             }
         }
-        
+
         // Check for disconnected components
         if stats.connected_components > 1 {
             diagnostics.add_warning(
-                format!("Document has {} disconnected sections", stats.connected_components),
+                format!(
+                    "Document has {} disconnected sections",
+                    stats.connected_components
+                ),
                 None,
-                Some("Consider adding cross-references to improve document connectivity".to_string()),
+                Some(
+                    "Consider adding cross-references to improve document connectivity".to_string(),
+                ),
             );
         }
     }
@@ -596,7 +695,9 @@ pub struct DiagnosticSummary {
     pub error_count: usize,
     pub warning_count: usize,
     pub info_count: usize,
+    #[serde(serialize_with = "crate::graph::serialize_sorted")]
     pub categories: HashMap<String, usize>,
+    #[serde(serialize_with = "crate::graph::serialize_sorted")]
     pub severity_distribution: HashMap<String, usize>,
 }
 
@@ -610,30 +711,39 @@ impl DiagnosticSummary {
             categories: HashMap::new(),
             severity_distribution: HashMap::new(),
         };
-        
+
         for diagnostic in diagnostics {
             // Count by severity
             match diagnostic.severity {
                 Severity::Error => {
                     summary.error_count += 1;
-                    *summary.severity_distribution.entry("error".to_string()).or_insert(0) += 1;
-                },
+                    *summary
+                        .severity_distribution
+                        .entry("error".to_string())
+                        .or_insert(0) += 1;
+                }
                 Severity::Warning => {
                     summary.warning_count += 1;
-                    *summary.severity_distribution.entry("warning".to_string()).or_insert(0) += 1;
-                },
+                    *summary
+                        .severity_distribution
+                        .entry("warning".to_string())
+                        .or_insert(0) += 1;
+                }
                 Severity::Info => {
                     summary.info_count += 1;
-                    *summary.severity_distribution.entry("info".to_string()).or_insert(0) += 1;
-                },
+                    *summary
+                        .severity_distribution
+                        .entry("info".to_string())
+                        .or_insert(0) += 1;
+                }
             }
-            
+
             // Count by tags (categories)
             for tag in &diagnostic.tags {
                 *summary.categories.entry(tag.clone()).or_insert(0) += 1;
             }
         }
-        
+
         summary
     }
 
@@ -654,17 +764,17 @@ impl DiagnosticSummary {
         if self.total_diagnostics == 0 {
             return 100.0;
         }
-        
+
         let error_weight = 10.0;
         let warning_weight = 3.0;
         let info_weight = 1.0;
-        
-        let weighted_score = (self.error_count as f64 * error_weight + 
-                             self.warning_count as f64 * warning_weight + 
-                             self.info_count as f64 * info_weight);
-        
+
+        let weighted_score = self.error_count as f64 * error_weight
+            + self.warning_count as f64 * warning_weight
+            + self.info_count as f64 * info_weight;
+
         let max_possible_score = self.total_diagnostics as f64 * error_weight;
-        
+
         (1.0 - (weighted_score / max_possible_score)) * 100.0
     }
 }
@@ -672,7 +782,7 @@ impl DiagnosticSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::{AST, NodeType};
+    use crate::ast::{NodeType, AST};
 
     #[test]
     fn test_diagnostic_creation() {
@@ -680,7 +790,7 @@ mod tests {
             .at_location(10, 5)
             .with_suggestion("Fix this".to_string())
             .with_code("E001".to_string());
-        
+
         assert_eq!(diagnostic.severity, Severity::Error);
         assert_eq!(diagnostic.message, "Test error");
         assert_eq!(diagnostic.location, Some((10, 5)));
@@ -691,11 +801,11 @@ mod tests {
     #[test]
     fn test_diagnostic_collector() {
         let mut collector = DiagnosticCollector::new();
-        
+
         collector.add_error("Error 1".to_string(), Some((1, 1)), None);
         collector.add_warning("Warning 1".to_string(), Some((2, 1)), None);
         collector.add_info("Info 1".to_string(), Some((3, 1)), None);
-        
+
         assert_eq!(collector.total_count(), 3);
         assert_eq!(collector.error_count(), 1);
         assert_eq!(collector.warning_count(), 1);
@@ -709,14 +819,22 @@ mod tests {
         let mut ast = AST::new();
         let graph = crate::graph::KnowledgeGraph::new();
         let mut diagnostics = DiagnosticCollector::new();
-        
+
         // Add sections with skipped level
-        ast.add_child_node(ast.root_id(), NodeType::Section { level: 1 }, Some("Section 1".to_string()));
-        ast.add_child_node(ast.root_id(), NodeType::Section { level: 3 }, Some("Section 3".to_string()));
-        
+        ast.add_child_node(
+            ast.root_id(),
+            NodeType::Section { level: 1 },
+            Some("Section 1".to_string()),
+        );
+        ast.add_child_node(
+            ast.root_id(),
+            NodeType::Section { level: 3 },
+            Some("Section 3".to_string()),
+        );
+
         let rule = SectionStructureRule::new();
         rule.check(&ast, &graph, &mut diagnostics);
-        
+
         assert!(diagnostics.has_warnings());
     }
 
@@ -724,13 +842,17 @@ mod tests {
     fn test_reflection_pass() {
         let mut ast = AST::new();
         let graph = crate::graph::KnowledgeGraph::new();
-        
+
         // Add test content
-        ast.add_child_node(ast.root_id(), NodeType::Section { level: 1 }, Some("Test".to_string()));
-        
+        ast.add_child_node(
+            ast.root_id(),
+            NodeType::Section { level: 1 },
+            Some("Test".to_string()),
+        );
+
         let reflection = ReflectionPass::new();
         let diagnostics = reflection.analyze(&ast, &graph);
-        
+
         // Should have some diagnostics from the rules
         assert!(!diagnostics.is_empty());
     }
@@ -742,17 +864,17 @@ mod tests {
             Diagnostic::warning("Warning".to_string()),
             Diagnostic::info("Info".to_string()),
         ];
-        
+
         let summary = DiagnosticSummary::from_diagnostics(&diagnostics);
-        
+
         assert_eq!(summary.total_diagnostics, 3);
         assert_eq!(summary.error_count, 1);
         assert_eq!(summary.warning_count, 1);
         assert_eq!(summary.info_count, 1);
         assert!(summary.has_issues());
         assert!(summary.has_errors());
-        
+
         let score = summary.health_score();
-        assert!(score >= 0.0 && score <= 100.0);
+        assert!((0.0..=100.0).contains(&score));
     }
 }

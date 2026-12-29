@@ -1,27 +1,24 @@
-//! Transformation module - Converts semantic graphs into various output formats
-//! 
-//! This module provides deterministic transformations that operate on the
-//! semantic graph to generate HTML, outlines, summaries, and other artifacts.
+//! Deterministic HTML, plain-text outlines and rule-based summaries.
 
-use crate::ast::{AST, Node, NodeId, NodeType};
+use crate::ast::{Node, NodeId, NodeType, AST};
+use crate::diagnostics::DiagnosticSummary;
 use crate::graph::KnowledgeGraph;
+use crate::semantic::section_anchors;
+use std::collections::HashMap;
+use std::fmt::Write;
 
-/// Trait for document transformers
 pub trait Transformer {
-    /// Transform a document into the target format
     fn transform(&self, document: &AST, graph: &KnowledgeGraph) -> String;
-}
-
-/// HTML transformer that generates semantic HTML
-pub struct HtmlTransformer {
-    options: HtmlOptions,
 }
 
 #[derive(Debug, Clone)]
 pub struct HtmlOptions {
     pub include_toc: bool,
     pub include_metadata: bool,
+    /// Emit language-* classes for syntax highlighters. No external scripts are loaded.
     pub syntax_highlighting: bool,
+    /// Add a kind class to semantic blocks. Extension kinds use a kind- prefix
+    /// so they cannot impersonate the page's own layout classes.
     pub custom_css_classes: bool,
 }
 
@@ -36,724 +33,608 @@ impl Default for HtmlOptions {
     }
 }
 
+#[derive(Default)]
+pub struct HtmlTransformer {
+    options: HtmlOptions,
+}
+
 impl HtmlTransformer {
-    /// Create a new HTML transformer with default options
     pub fn new() -> Self {
-        Self {
-            options: HtmlOptions::default(),
-        }
+        Self::default()
     }
 
-    /// Create a new HTML transformer with custom options
     pub fn with_options(options: HtmlOptions) -> Self {
         Self { options }
     }
 
-    /// Generate the complete HTML document
-    fn generate_html(&self, document: &AST, graph: &KnowledgeGraph) -> String {
+    /// Render just the Markdown content for embedding in an existing document.
+    pub fn render_fragment(&self, document: &AST) -> String {
         let mut html = String::new();
-        
-        // HTML header
-        html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
-        html.push_str("    <meta charset=\"UTF-8\">\n");
-        html.push_str("    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
-        
-        // Extract title from first heading or use default
-        let title = self.extract_title(document);
-        html.push_str(&format!("    <title>{}</title>\n", title));
-        
-        // CSS styles
-        html.push_str("    <style>\n");
-        html.push_str(self.get_css_styles());
-        html.push_str("    </style>\n");
-        
-        html.push_str("</head>\n<body>\n");
-        
-        // Table of contents
-        if self.options.include_toc {
-            html.push_str(&self.generate_toc(document));
-        }
-        
-        // Document metadata
-        if self.options.include_metadata {
-            html.push_str(&self.generate_metadata(graph));
-        }
-        
-        // Main content
-        html.push_str("<main class=\"document\">\n");
-        html.push_str(&self.generate_content(document, graph));
-        html.push_str("</main>\n");
-        
-        // Footer with diagnostics if any
-        let diagnostics = graph.diagnostics();
-        if !diagnostics.is_empty() {
-            html.push_str(&self.generate_diagnostics(&diagnostics));
-        }
-        
-        html.push_str("</body>\n</html>");
-        
+        Renderer::new(document, &self.options).body(&mut html);
         html
-    }
-
-    /// Extract document title from the first heading
-    fn extract_title(&self, document: &AST) -> String {
-        let sections = document.section_hierarchy();
-        if let Some(first_section) = sections.first() {
-            first_section.content.clone().unwrap_or_else(|| "Untitled Document".to_string())
-        } else {
-            "Untitled Document".to_string()
-        }
-    }
-
-    /// Generate table of contents
-    fn generate_toc(&self, document: &AST) -> String {
-        let mut toc = String::new();
-        toc.push_str("<nav class=\"toc\">\n");
-        toc.push_str("    <h2>Table of Contents</h2>\n");
-        toc.push_str("    <ul class=\"toc-list\">\n");
-        
-        let sections = document.section_hierarchy();
-        let mut last_level = 0;
-        
-        for section in sections {
-            if let Some(level) = section.section_level() {
-                // Adjust nesting level
-                if level > last_level {
-                    for _ in last_level..level {
-                        toc.push_str("        <ul class=\"toc-list\">\n");
-                    }
-                } else if level < last_level {
-                    for _ in level..last_level {
-                        toc.push_str("        </ul>\n");
-                    }
-                }
-                
-                let title = section.content.clone().unwrap_or_default();
-                let anchor = self.generate_anchor(&title);
-                toc.push_str(&format!(
-                    "            <li><a href=\"#{}\">{}</a></li>\n",
-                    anchor, title
-                ));
-                
-                last_level = level;
-            }
-        }
-        
-        // Close remaining lists
-        for _ in 0..last_level {
-            toc.push_str("        </ul>\n");
-        }
-        
-        toc.push_str("    </ul>\n");
-        toc.push_str("</nav>\n");
-        
-        toc
-    }
-
-    /// Generate document metadata
-    fn generate_metadata(&self, graph: &KnowledgeGraph) -> String {
-        let mut metadata = String::new();
-        metadata.push_str("<aside class=\"metadata\">\n");
-        metadata.push_str("    <h2>Document Information</h2>\n");
-        
-        // Statistics
-        let stats = graph.stats();
-        metadata.push_str("    <div class=\"stats\">\n");
-        metadata.push_str(&format!("        <p>Sections: {}</p>\n", stats.sections));
-        metadata.push_str(&format!("        <p>Decisions: {}</p>\n", stats.decisions));
-        metadata.push_str(&format!("        <p>Assumptions: {}</p>\n", stats.assumptions));
-        metadata.push_str(&format!("        <p>TODOs: {}</p>\n", stats.todos));
-        metadata.push_str("    </div>\n");
-        
-        metadata.push_str("</aside>\n");
-        
-        metadata
-    }
-
-    /// Generate the main content
-    fn generate_content(&self, document: &AST, graph: &KnowledgeGraph) -> String {
-        let mut content = String::new();
-        
-        // Generate content for root's children in order
-        let root = document.get_node(document.root_id()).unwrap();
-        for &child_id in &root.children {
-            content.push_str(&self.generate_node(document, graph, child_id));
-        }
-        
-        content
-    }
-
-    /// Generate HTML for a specific node and its children
-    fn generate_node(&self, document: &AST, graph: &KnowledgeGraph, node_id: NodeId) -> String {
-        let node = document.get_node(node_id).unwrap();
-        let mut html = String::new();
-        
-        match &node.node_type {
-            NodeType::Document => {
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-            },
-            
-            NodeType::Section { level } => {
-                let title = node.content.clone().unwrap_or_default();
-                let anchor = self.generate_anchor(&title);
-                html.push_str(&format!(
-                    "<h{} id=\"{}\" class=\"section level-{}\">{}</h{}>\n",
-                    level, anchor, level, title, level
-                ));
-                
-                // Generate children
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-            },
-            
-            NodeType::Paragraph => {
-                html.push_str("<p class=\"paragraph\">\n");
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-                html.push_str("</p>\n");
-            },
-            
-            NodeType::CodeBlock { language } => {
-                let code = node.content.clone().unwrap_or_default();
-                let lang_class = language.as_ref()
-                    .map(|l| format!(" language-{}", l))
-                    .unwrap_or_default();
-                
-                html.push_str(&format!(
-                    "<pre class=\"code-block{}\"><code>",
-                    lang_class
-                ));
-                html.push_str(&self.escape_html(&code));
-                html.push_str("</code></pre>\n");
-            },
-            
-            NodeType::CustomBlock { kind } => {
-                let content = node.content.clone().unwrap_or_default();
-                html.push_str(&format!(
-                    "<div class=\"custom-block {}\">\n",
-                    kind
-                ));
-                html.push_str(&format!("    <div class=\"block-header\">{}</div>\n", kind));
-                html.push_str("    <div class=\"block-content\">\n");
-                html.push_str(&self.format_block_content(&content));
-                html.push_str("    </div>\n");
-                html.push_str("</div>\n");
-            },
-            
-            NodeType::List { ordered } => {
-                let tag = if *ordered { "ol" } else { "ul" };
-                html.push_str(&format!("<{} class=\"list\">\n", tag));
-                
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-                
-                html.push_str(&format!("</{}>\n", tag));
-            },
-            
-            NodeType::ListItem => {
-                let content = node.content.clone().unwrap_or_default();
-                html.push_str(&format!("<li class=\"list-item\">{}</li>\n", content));
-            },
-            
-            NodeType::Text => {
-                let text = node.content.clone().unwrap_or_default();
-                html.push_str(&self.escape_html(&text));
-            },
-            
-            NodeType::Emphasis => {
-                html.push_str("<em>");
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-                html.push_str("</em>");
-            },
-            
-            NodeType::Strong => {
-                html.push_str("<strong>");
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-                html.push_str("</strong>");
-            },
-            
-            NodeType::CodeInline => {
-                let code = node.content.clone().unwrap_or_default();
-                html.push_str(&format!("<code class=\"code-inline\">{}</code>", self.escape_html(&code)));
-            },
-            
-            NodeType::Link { url, title: _ } => {
-                let text = node.content.clone().unwrap_or_default();
-                html.push_str(&format!(
-                    "<a href=\"{}\" class=\"link\">{}</a>",
-                    self.escape_html(url),
-                    self.escape_html(&text)
-                ));
-            },
-            
-            NodeType::Image { url, alt, title: _ } => {
-                html.push_str(&format!(
-                    "<img src=\"{}\" alt=\"{}\" class=\"image\" />",
-                    self.escape_html(url),
-                    self.escape_html(alt)
-                ));
-            },
-            
-            _ => {
-                // Default: render children
-                for &child_id in &node.children {
-                    html.push_str(&self.generate_node(document, graph, child_id));
-                }
-            }
-        }
-        
-        html
-    }
-
-    /// Format block content (handles paragraphs within blocks)
-    fn format_block_content(&self, content: &str) -> String {
-        // Simple implementation: split by double newlines and create paragraphs
-        let paragraphs: Vec<&str> = content.split("\n\n").collect();
-        let mut html = String::new();
-        
-        for (i, paragraph) in paragraphs.iter().enumerate() {
-            if i > 0 {
-                html.push_str("\n        ");
-            }
-            html.push_str(&format!("        <p>{}</p>\n", self.escape_html(paragraph.trim())));
-        }
-        
-        html
-    }
-
-    /// Generate diagnostics section
-    fn generate_diagnostics(&self, diagnostics: &[crate::diagnostics::Diagnostic]) -> String {
-        let mut html = String::new();
-        html.push_str("<aside class=\"diagnostics\">\n");
-        html.push_str("    <h2>Diagnostics</h2>\n");
-        
-        for diagnostic in diagnostics {
-            let severity_class = match diagnostic.severity {
-                crate::diagnostics::Severity::Error => "error",
-                crate::diagnostics::Severity::Warning => "warning",
-                crate::diagnostics::Severity::Info => "info",
-            };
-            
-            html.push_str(&format!(
-                "    <div class=\"diagnostic {}\">\n",
-                severity_class
-            ));
-            html.push_str(&format!("        <p>{}</p>\n", diagnostic.message));
-            
-            if let Some(suggestion) = &diagnostic.suggestion {
-                html.push_str(&format!("        <p class=\"suggestion\">{}</p>\n", suggestion));
-            }
-            
-            html.push_str("    </div>\n");
-        }
-        
-        html.push_str("</aside>\n");
-        
-        html
-    }
-
-    /// Generate anchor for headings
-    fn generate_anchor(&self, title: &str) -> String {
-        title
-            .to_lowercase()
-            .chars()
-            .map(|c| match c {
-                'a'..='z' | '0'..='9' => c,
-                ' ' => '-',
-                _ => '-',
-            })
-            .collect::<String>()
-            .trim_matches('-')
-            .to_string()
-    }
-
-    /// Escape HTML special characters
-    fn escape_html(&self, text: &str) -> String {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-            .replace('\'', "&#x27;")
-    }
-
-    /// Get CSS styles for the HTML output
-    fn get_css_styles(&self) -> &'static str {
-        r#"
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            color: #333;
-        }
-
-        .document {
-            margin-top: 2em;
-        }
-
-        .toc {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 8px;
-            padding: 1.5em;
-            margin-bottom: 2em;
-        }
-
-        .toc h2 {
-            margin-top: 0;
-            margin-bottom: 1em;
-            font-size: 1.2em;
-            color: #495057;
-        }
-
-        .toc-list {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        .toc-list li {
-            margin: 0.5em 0;
-        }
-
-        .toc-list a {
-            color: #007bff;
-            text-decoration: none;
-        }
-
-        .toc-list a:hover {
-            text-decoration: underline;
-        }
-
-        .metadata {
-            background: #e3f2fd;
-            border-left: 4px solid #2196f3;
-            padding: 1em;
-            margin-bottom: 2em;
-            border-radius: 4px;
-        }
-
-        .metadata h2 {
-            margin-top: 0;
-            margin-bottom: 1em;
-            font-size: 1.1em;
-            color: #1976d2;
-        }
-
-        .stats p {
-            margin: 0.5em 0;
-            font-size: 0.9em;
-        }
-
-        h1, h2, h3, h4, h5, h6 {
-            color: #212529;
-            margin-top: 2em;
-            margin-bottom: 1em;
-        }
-
-        h1 { font-size: 2em; border-bottom: 2px solid #dee2e6; padding-bottom: 0.5em; }
-        h2 { font-size: 1.5em; border-bottom: 1px solid #dee2e6; padding-bottom: 0.3em; }
-        h3 { font-size: 1.25em; }
-        h4 { font-size: 1.1em; }
-        h5 { font-size: 1em; }
-        h6 { font-size: 0.9em; }
-
-        .paragraph {
-            margin: 1em 0;
-            text-align: justify;
-        }
-
-        .code-block {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 4px;
-            padding: 1em;
-            margin: 1em 0;
-            overflow-x: auto;
-            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-            font-size: 0.9em;
-        }
-
-        .code-inline {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 3px;
-            padding: 0.2em 0.4em;
-            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-            font-size: 0.9em;
-        }
-
-        .custom-block {
-            margin: 1.5em 0;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .custom-block.decision {
-            border: 1px solid #28a745;
-            background: #d4edda;
-        }
-
-        .custom-block.assumption {
-            border: 1px solid #ffc107;
-            background: #fff3cd;
-        }
-
-        .custom-block.constraint {
-            border: 1px solid #dc3545;
-            background: #f8d7da;
-        }
-
-        .custom-block.todo {
-            border: 1px solid #6c757d;
-            background: #f8f9fa;
-        }
-
-        .block-header {
-            font-weight: bold;
-            padding: 0.5em 1em;
-            background: rgba(0, 0, 0, 0.1);
-            text-transform: uppercase;
-            font-size: 0.9em;
-        }
-
-        .block-content {
-            padding: 1em;
-        }
-
-        .list {
-            margin: 1em 0;
-            padding-left: 2em;
-        }
-
-        .list-item {
-            margin: 0.5em 0;
-        }
-
-        .link {
-            color: #007bff;
-            text-decoration: none;
-        }
-
-        .link:hover {
-            text-decoration: underline;
-        }
-
-        .image {
-            max-width: 100%;
-            height: auto;
-            border-radius: 4px;
-            margin: 1em 0;
-        }
-
-        .diagnostics {
-            background: #fff3cd;
-            border: 1px solid #ffeaa7;
-            border-radius: 8px;
-            padding: 1.5em;
-            margin-top: 2em;
-        }
-
-        .diagnostics h2 {
-            margin-top: 0;
-            color: #856404;
-        }
-
-        .diagnostic {
-            margin: 1em 0;
-            padding: 0.5em;
-            border-radius: 4px;
-        }
-
-        .diagnostic.error {
-            background: #f8d7da;
-            border-left: 4px solid #dc3545;
-        }
-
-        .diagnostic.warning {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
-        }
-
-        .diagnostic.info {
-            background: #d1ecf1;
-            border-left: 4px solid #17a2b8;
-        }
-
-        .suggestion {
-            font-style: italic;
-            font-size: 0.9em;
-            margin-top: 0.5em;
-        }
-        "#
     }
 }
 
 impl Transformer for HtmlTransformer {
     fn transform(&self, document: &AST, graph: &KnowledgeGraph) -> String {
-        self.generate_html(document, graph)
+        let renderer = Renderer::new(document, &self.options);
+        let sections = document.section_hierarchy();
+        let title = sections.first().map_or("Untitled Document", |s| heading(s));
+        let mut html = format!(
+            r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{}</title>
+<style>{STYLES}</style>
+</head>
+<body>
+"#,
+            escape_html(title)
+        );
+        if self.options.include_toc && !sections.is_empty() {
+            html.push_str("<nav class=\"toc\" aria-label=\"Table of contents\">\n<details open><summary>Table of contents</summary>\n");
+            renderer.toc(&mut html, &mut sections.as_slice(), None);
+            html.push_str("</details>\n</nav>\n");
+        }
+        html.push_str("<main class=\"document\">\n");
+        renderer.body(&mut html);
+        if self.options.include_metadata {
+            html.push_str("<aside class=\"metadata\" aria-label=\"Document information\"><dl>\n");
+            writeln!(
+                html,
+                "<div><dt>Sections</dt><dd>{}</dd></div>",
+                sections.len()
+            )
+            .unwrap();
+            for (kind, label) in BLOCKS {
+                let count = graph.find_entities_by_type(kind).len();
+                writeln!(html, "<div><dt>{label}</dt><dd>{count}</dd></div>").unwrap();
+            }
+            html.push_str("</dl></aside>\n");
+        }
+        if !graph.diagnostics().is_empty() {
+            html.push_str("<aside class=\"diagnostics\"><h2>Diagnostics</h2>\n");
+            for d in graph.diagnostics() {
+                let severity = d.severity.as_str();
+                write!(
+                    html,
+                    "<div class=\"diagnostic {severity}\"><strong>{severity}"
+                )
+                .unwrap();
+                if let Some((line, column)) = d.location {
+                    write!(html, " · {line}:{column}").unwrap();
+                }
+                write!(html, "</strong> {}", escape_html(&d.message)).unwrap();
+                if let Some(suggestion) = &d.suggestion {
+                    write!(
+                        html,
+                        "<p class=\"suggestion\">{}</p>",
+                        escape_html(suggestion)
+                    )
+                    .unwrap();
+                }
+                html.push_str("</div>\n");
+            }
+            html.push_str("</aside>\n");
+        }
+        html.push_str("</main>\n</body>\n</html>\n");
+        html
     }
 }
 
-/// Outline transformer that generates a structured outline
+const BLOCKS: [(&str, &str); 4] = [
+    ("decision", "Decisions"),
+    ("assumption", "Assumptions"),
+    ("constraint", "Constraints"),
+    ("todo", "TODOs"),
+];
+
+fn heading(node: &Node) -> &str {
+    node.content
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("Untitled section")
+}
+
+fn escape_html(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#x27;"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
+// Escaping quotes protects the attribute boundary, but doesn't make a URL safe.
+// A colon after a path, query or fragment delimiter isn't a scheme separator.
+fn safe_url(url: &str, image: bool) -> Option<&str> {
+    let url = url.trim();
+    if url.is_empty()
+        || url.starts_with("//")
+        || url.contains('\\')
+        || url.contains(char::is_control)
+    {
+        return None;
+    }
+    let prefix = url.split(['/', '?', '#']).next()?;
+    if let Some((scheme, _)) = prefix.split_once(':') {
+        match scheme.to_ascii_lowercase().as_str() {
+            "https" | "http" => {}
+            "mailto" | "tel" if !image => {}
+            _ => return None,
+        }
+    }
+    Some(url)
+}
+
+fn class_token(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_+.#".contains(c))
+}
+
+fn title_attribute(html: &mut String, title: &Option<String>) {
+    if let Some(title) = title {
+        write!(html, " title=\"{}\"", escape_html(title)).unwrap();
+    }
+}
+
+/// Each export owns one anchor map shared by the heading and TOC renderers.
+struct Renderer<'a> {
+    document: &'a AST,
+    options: &'a HtmlOptions,
+    anchors: HashMap<NodeId, String>,
+}
+
+impl<'a> Renderer<'a> {
+    fn new(document: &'a AST, options: &'a HtmlOptions) -> Self {
+        Self {
+            document,
+            options,
+            anchors: section_anchors(document),
+        }
+    }
+
+    // The tree, not just the heading level, determines the parent. A heading
+    // in a quote cannot capture a following section outside the quote.
+    fn toc(&self, html: &mut String, remaining: &mut &[&Node], parent: Option<NodeId>) {
+        let mut opened = false;
+        while let Some((section, rest)) = remaining.split_first() {
+            if self.document.get_parent_section(section.id).map(|p| p.id) != parent {
+                break;
+            }
+            if !opened {
+                html.push_str("<ul class=\"toc-list\">\n");
+                opened = true;
+            }
+            *remaining = rest;
+            write!(
+                html,
+                "<li><a href=\"#{}\">{}</a>",
+                self.anchors[&section.id],
+                escape_html(heading(section))
+            )
+            .unwrap();
+            self.toc(html, remaining, Some(section.id));
+            html.push_str("</li>\n");
+        }
+        if opened {
+            html.push_str("</ul>\n");
+        }
+    }
+
+    fn body(&self, html: &mut String) {
+        if let Some(root) = self.document.get_node(self.document.root_id()) {
+            self.node(html, root);
+        }
+    }
+
+    fn children(&self, html: &mut String, node: &Node) {
+        for &id in &node.children {
+            if let Some(child) = self.document.get_node(id) {
+                self.node(html, child);
+            }
+        }
+    }
+
+    // Several nodes keep plain text for graph indexing as well as structured
+    // children. Use the text only when no inline tree was provided.
+    fn content(&self, html: &mut String, node: &Node) {
+        if node.children.is_empty() {
+            html.push_str(&escape_html(node.content.as_deref().unwrap_or_default()));
+        } else {
+            self.children(html, node);
+        }
+    }
+
+    fn wrapped(&self, html: &mut String, node: &Node, open: &str, close: &str) {
+        html.push_str(open);
+        self.content(html, node);
+        html.push_str(close);
+    }
+
+    fn node(&self, html: &mut String, node: &Node) {
+        let text = node.content.as_deref().unwrap_or_default();
+        match &node.node_type {
+            NodeType::Document => self.children(html, node),
+            NodeType::Section { level } => {
+                let level = (*level).clamp(1, 6);
+                let id = &self.anchors[&node.id];
+                writeln!(
+                    html,
+                    "<h{level} id=\"{id}\" class=\"section level-{level}\">{}</h{level}>",
+                    escape_html(heading(node))
+                )
+                .unwrap();
+                self.children(html, node);
+            }
+            NodeType::Text => html.push_str(&escape_html(text)),
+            NodeType::HardBreak => html.push_str("<br>\n"),
+            NodeType::Rule => html.push_str("<hr>\n"),
+            NodeType::Paragraph => self.wrapped(html, node, "<p class=\"paragraph\">", "</p>\n"),
+            NodeType::QuoteBlock => self.wrapped(html, node, "<blockquote>", "</blockquote>\n"),
+            NodeType::ListItem => self.wrapped(html, node, "<li class=\"list-item\">", "</li>\n"),
+            NodeType::Strong => self.wrapped(html, node, "<strong>", "</strong>"),
+            NodeType::Emphasis => self.wrapped(html, node, "<em>", "</em>"),
+            NodeType::List { ordered } => {
+                let tag = if *ordered { "ol" } else { "ul" };
+                write!(html, "<{tag} class=\"list\"").unwrap();
+                if *ordered {
+                    if let Ok(start) = text.parse::<u64>() {
+                        if start != 1 {
+                            write!(html, " start=\"{start}\"").unwrap();
+                        }
+                    }
+                }
+                html.push_str(">\n");
+                self.children(html, node);
+                writeln!(html, "</{tag}>").unwrap();
+            }
+            NodeType::CodeInline => write!(
+                html,
+                "<code class=\"code-inline\">{}</code>",
+                escape_html(text)
+            )
+            .unwrap(),
+            NodeType::CodeBlock { language } => {
+                html.push_str("<pre class=\"code-block");
+                if self.options.syntax_highlighting {
+                    if let Some(lang) = language.as_deref().filter(|s| class_token(s)) {
+                        write!(html, " language-{lang}").unwrap();
+                    }
+                }
+                writeln!(html, "\"><code>{}</code></pre>", escape_html(text)).unwrap();
+            }
+            NodeType::CustomBlock { kind } => {
+                html.push_str("<div class=\"custom-block");
+                if self.options.custom_css_classes && class_token(kind) {
+                    html.push(' ');
+                    if !BLOCKS.iter().any(|(known, _)| kind == known) {
+                        html.push_str("kind-");
+                    }
+                    html.push_str(kind);
+                }
+                write!(
+                    html,
+                    "\"><div class=\"block-header\">{}</div><div class=\"block-content\">",
+                    escape_html(kind)
+                )
+                .unwrap();
+                self.content(html, node);
+                html.push_str("</div></div>\n");
+            }
+            NodeType::Link { url, title } => {
+                if let Some(url) = safe_url(url, false) {
+                    write!(html, "<a href=\"{}\"", escape_html(url)).unwrap();
+                    title_attribute(html, title);
+                    html.push_str(" class=\"link\">");
+                    self.content(html, node);
+                    html.push_str("</a>");
+                } else {
+                    self.content(html, node);
+                }
+            }
+            NodeType::Image { url, alt, title } => {
+                let alt = escape_html(alt);
+                if let Some(url) = safe_url(url, true) {
+                    write!(html, "<img src=\"{}\" alt=\"{alt}\"", escape_html(url)).unwrap();
+                    title_attribute(html, title);
+                    html.push_str(" class=\"image\">");
+                } else {
+                    html.push_str(&alt);
+                }
+            }
+            NodeType::Metadata { .. } => {}
+        }
+    }
+}
+
+#[derive(Default)]
 pub struct OutlineTransformer;
 
 impl OutlineTransformer {
     pub fn new() -> Self {
         Self
     }
-
-    fn generate_outline(&self, document: &AST) -> String {
-        let mut outline = String::new();
-        
-        let sections = document.section_hierarchy();
-        let mut last_level = 0;
-        
-        for section in sections {
-            if let Some(level) = section.section_level() {
-                // Adjust indentation
-                if level > last_level {
-                    for _ in last_level..level {
-                        outline.push('\n');
-                    }
-                }
-                
-                let title = section.content.clone().unwrap_or_default();
-                let indent = "  ".repeat(level - 1);
-                outline.push_str(&format!("{}{} {}\n", indent, "#".repeat(level), title));
-                
-                last_level = level;
-            }
-        }
-        
-        outline
-    }
 }
 
 impl Transformer for OutlineTransformer {
     fn transform(&self, document: &AST, _graph: &KnowledgeGraph) -> String {
-        self.generate_outline(document)
+        let mut outline = String::new();
+        for section in document.section_hierarchy() {
+            let level = section.section_level().unwrap_or(1).clamp(1, 6);
+            writeln!(
+                outline,
+                "{}{} {}",
+                "  ".repeat(level - 1),
+                "#".repeat(level),
+                heading(section)
+            )
+            .unwrap();
+        }
+        outline
     }
 }
 
-/// Summary transformer that generates rule-based summaries
+#[derive(Default)]
 pub struct SummaryTransformer;
 
 impl SummaryTransformer {
     pub fn new() -> Self {
         Self
     }
+}
 
-    fn generate_summary(&self, document: &AST, graph: &KnowledgeGraph) -> String {
-        let mut summary = String::new();
-        
-        // Document overview
-        let sections = document.section_hierarchy();
-        summary.push_str(&format!("Document Overview\n================\n\n"));
-        summary.push_str(&format!("Total sections: {}\n\n", sections.len()));
-        
-        // Key sections
-        if !sections.is_empty() {
-            summary.push_str("Key Sections:\n");
-            for (i, section) in sections.iter().take(5).enumerate() {
-                let title = section.content.clone().unwrap_or_default();
-                summary.push_str(&format!("{}. {}\n", i + 1, title));
+// Keep summaries short even for text without spaces or a pasted URL.
+fn preview(text: &str) -> String {
+    let mut result = String::new();
+    let mut budget = 220;
+    for word in text.split_whitespace() {
+        if !result.is_empty() {
+            if budget <= 1 {
+                result.push('…');
+                break;
             }
-            summary.push('\n');
+            result.push(' ');
+            budget -= 1;
         }
-        
-        // Semantic blocks summary
-        let decisions = graph.find_entities_by_type("decision");
-        let assumptions = graph.find_entities_by_type("assumption");
-        let todos = graph.find_entities_by_type("todo");
-        
-        if !decisions.is_empty() || !assumptions.is_empty() || !todos.is_empty() {
-            summary.push_str("Semantic Elements:\n");
-            summary.push_str(&format!("- Decisions: {}\n", decisions.len()));
-            summary.push_str(&format!("- Assumptions: {}\n", assumptions.len()));
-            summary.push_str(&format!("- TODOs: {}\n", todos.len()));
-            summary.push('\n');
-        }
-        
-        // Top-level outline
-        summary.push_str("Structure:\n");
-        for section in sections.iter().take(3) {
-            if let Some(level) = section.section_level() {
-                if level <= 2 {
-                    let title = section.content.clone().unwrap_or_default();
-                    summary.push_str(&format!("{} {}\n", "#".repeat(level), title));
-                }
+        for ch in word.chars() {
+            if budget == 0 {
+                result.push('…');
+                return result;
             }
+            result.push(ch);
+            budget -= 1;
         }
-        
-        summary
+    }
+    result
+}
+
+fn highlights<'a>(summary: &mut String, entries: impl ExactSizeIterator<Item = &'a str>) {
+    let count = entries.len();
+    for entry in entries.take(5) {
+        writeln!(summary, "- {}", preview(entry)).unwrap();
+    }
+    if count > 5 {
+        writeln!(summary, "… and {} more", count - 5).unwrap();
     }
 }
 
 impl Transformer for SummaryTransformer {
     fn transform(&self, document: &AST, graph: &KnowledgeGraph) -> String {
-        self.generate_summary(document, graph)
+        let sections = document.section_hierarchy();
+        let checks = DiagnosticSummary::from_diagnostics(graph.diagnostics());
+        let mut summary = format!(
+            "Document Overview\n=================\nTotal sections: {}\nErrors: {} · Warnings: {} · Info: {}\n",
+            sections.len(), checks.error_count, checks.warning_count, checks.info_count
+        );
+        if let Some(p) = document
+            .nodes_in_order()
+            .into_iter()
+            .find(|n| n.node_type == NodeType::Paragraph)
+        {
+            writeln!(summary, "\n{}", preview(&p.text_content(document))).unwrap();
+        }
+        if !sections.is_empty() {
+            summary.push_str("\nKey Sections\n");
+            highlights(&mut summary, sections.into_iter().map(heading));
+        }
+        for (kind, label) in BLOCKS {
+            let entries = graph.find_entities_by_type(kind);
+            if entries.is_empty() {
+                continue;
+            }
+            writeln!(summary, "\n{label}: {}", entries.len()).unwrap();
+            highlights(
+                &mut summary,
+                entries.into_iter().map(|entry| entry.content.as_str()),
+            );
+        }
+        summary
     }
 }
+
+// The exported document must also work offline, in a narrow preview and on paper.
+const STYLES: &str = r#"
+* { box-sizing: border-box }
+:root { --ink: #1e2b2b; --muted: #566564; --accent: #116156; --line: #dadfd9 }
+body {
+  margin: auto; max-width: 75rem; padding: clamp(1.25rem, 5vw, 4rem);
+  font: 1.0625rem/1.7 system-ui, sans-serif; color: var(--ink); background: #fffefa;
+  overflow-wrap: anywhere;
+}
+.document { max-width: 43rem; min-width: 0; margin: auto }
+.document > :first-child { margin-top: 0 }
+h1, h2, h3, h4, h5, h6 {
+  font-family: Georgia, serif; font-weight: 600; line-height: 1.17; letter-spacing: -.025em;
+  margin: 1.65em 0 .55em; scroll-margin-top: 2rem; text-wrap: balance;
+}
+h1 { font-size: clamp(2.4rem, 5vw, 3.4rem) }
+h2 { font-size: 1.95rem }
+h3 { font-size: 1.45rem }
+h4, h5, h6 { font-size: 1.2rem }
+:target { color: var(--accent) }
+p { margin: 0 0 1em }
+a { color: var(--accent); text-underline-offset: .2em }
+a:hover { text-decoration-thickness: .13em }
+hr, .metadata, .diagnostics { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0 0 }
+hr { margin-bottom: 2.5rem }
+.toc { font-size: .9rem; color: var(--muted); margin-bottom: 2rem }
+.toc details { max-height: 33vh; overflow-y: auto; padding-right: 1rem }
+.toc summary, .block-header, .diagnostic strong {
+  font: 700 .76rem/1.6 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase;
+}
+.toc summary { cursor: pointer; color: var(--ink); position: sticky; top: 0; background: #fffefa }
+.toc-list { list-style: none; margin: .6em 0; padding: 0 }
+.toc-list .toc-list { margin-left: .25rem; padding-left: 1em; border-left: 1px solid var(--line) }
+.toc-list li { margin: .48em 0; line-height: 1.45 }
+.toc-list a { color: inherit; text-decoration: none }
+.toc-list a:hover { text-decoration: underline; color: var(--accent) }
+blockquote { margin: 1.6em 0; padding-left: 1.2em; font: italic 1.2em/1.6 Georgia, serif; border-left: 2px solid var(--accent) }
+ul, ol { padding-left: 1.5em }
+li + li { margin-top: .35em }
+li::marker { color: var(--accent) }
+pre { background: #1f3032; color: #f1f5ef; padding: 1.3em; overflow-x: auto; border-radius: .35rem; line-height: 1.45 }
+code { font-family: ui-monospace, monospace; font-size: .9em }
+.code-inline { background: #eaf0ec; padding: .1em .3em; border-radius: .2em }
+img { max-width: 100%; height: auto }
+.custom-block, .diagnostic {
+  --tone: var(--accent); border-left: 3px solid var(--tone);
+  margin: 1.5rem 0; padding: 1rem 1.3rem; background: #edf5ef;
+}
+.block-header, .diagnostic strong { display: block; margin-bottom: .45rem; color: var(--tone) }
+.block-content { white-space: pre-line }
+.assumption, .warning { --tone: #81500e; background: #fbf3e1 }
+.constraint, .error { --tone: #9d3927; background: #fff0ea }
+.todo, .info { --tone: #334f8b; background: #eef2fa }
+.metadata dl { display: flex; flex-wrap: wrap; gap: 1.6rem; margin: 1.5rem 0 0 }
+.metadata dt { color: var(--muted); font-size: .82rem }
+.metadata dd { margin: 0; font: 1.6rem Georgia, serif }
+.suggestion { color: var(--muted); font-size: .9em; margin: .3rem 0 0 }
+@media screen and (min-width: 56rem) {
+  body:has(.toc) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 5vw }
+  .toc { align-self: start; position: sticky; top: 2rem; padding-top: .6rem }
+  .toc details { max-height: calc(100vh - 5rem) }
+  .document { width: 100%; margin-block: 0 }
+}
+@media print {
+  body { background: white; font-size: 11pt; padding: 0 }
+  .toc { display: none }
+  pre { white-space: pre-wrap; color: black; background: white }
+  .custom-block, .diagnostic, pre { break-inside: avoid }
+  .section { break-after: avoid }
+}
+"#;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::{AST, NodeType};
+    use crate::diagnostics::Diagnostic;
 
     #[test]
-    fn test_html_transformer_basic() {
+    fn summaries_bound_unicode_previews_and_show_omitted_counts() {
+        assert_eq!(preview(&"語".repeat(221)), format!("{}…", "語".repeat(220)));
+        let mut summary = String::new();
+        highlights(
+            &mut summary,
+            ["a", "b", "c", "d", "e", "f", "g"].into_iter(),
+        );
+        assert!(summary.ends_with("- e\n… and 2 more\n"));
+    }
+
+    #[test]
+    fn empty_document_has_no_empty_navigation_or_outline() {
+        let (ast, graph) = (AST::new(), KnowledgeGraph::new());
+        let html = HtmlTransformer::new().transform(&ast, &graph);
+        assert!(html.starts_with("<!DOCTYPE html>"));
+        assert!(!html.contains("<nav"));
+        assert!(html.contains("<title>Untitled Document</title>"));
+        assert!(OutlineTransformer.transform(&ast, &graph).is_empty());
+        assert!(SummaryTransformer
+            .transform(&ast, &graph)
+            .contains("Total sections: 0"));
+    }
+
+    #[test]
+    fn urls_with_unsafe_schemes_or_controls_are_rejected() {
+        for url in [
+            "javascript:run()",
+            " JaVaScRiPt:x",
+            "java\nscript:x",
+            "data:text/html,test",
+            "file:/tmp",
+            "//example.test",
+            "a\\b",
+        ] {
+            assert_eq!(safe_url(url, false), None);
+        }
+        for url in [
+            "#intro",
+            "/docs",
+            "guide.pdf",
+            "https://example.test",
+            "./art/a:b",
+            "?next=a:b",
+        ] {
+            assert_eq!(safe_url(url, true), Some(url));
+        }
+        assert_eq!(
+            safe_url("mailto:a@test.net", false),
+            Some("mailto:a@test.net")
+        );
+        assert_eq!(safe_url("mailto:a@test.net", true), None);
+    }
+
+    #[test]
+    fn escaped_text_and_filtered_classes_apply_to_all_export_sections() {
         let mut ast = AST::new();
-        let transformer = HtmlTransformer::new();
-        let graph = KnowledgeGraph::new();
-        
-        let html = transformer.transform(&ast, &graph);
-        assert!(html.contains("<!DOCTYPE html>"));
-        assert!(html.contains("<html"));
-        assert!(html.contains("</html>"));
-    }
-
-    #[test]
-    fn test_html_escape() {
-        let transformer = HtmlTransformer::new();
-        let escaped = transformer.escape_html("<script>alert('xss')</script>");
-        assert_eq!(escaped, "&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;");
-    }
-
-    #[test]
-    fn test_anchor_generation() {
-        let transformer = HtmlTransformer::new();
-        let anchor = transformer.generate_anchor("Hello World & Test");
-        assert_eq!(anchor, "hello-world---test");
-    }
-
-    #[test]
-    fn test_outline_transformer() {
-        let mut ast = AST::new();
-        let transformer = OutlineTransformer::new();
-        let graph = KnowledgeGraph::new();
-        
-        let outline = transformer.transform(&ast, &graph);
-        assert!(outline.contains("Document Overview") || outline.is_empty());
-    }
-
-    #[test]
-    fn test_summary_transformer() {
-        let mut ast = AST::new();
-        let transformer = SummaryTransformer::new();
-        let graph = KnowledgeGraph::new();
-        
-        let summary = transformer.transform(&ast, &graph);
-        assert!(summary.contains("Document Overview"));
+        let mut graph = KnowledgeGraph::new();
+        let hostile = "\"><script>alert('x')</script>&";
+        let escaped = "&quot;&gt;&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;&amp;";
+        let id = ast.add_child_node(
+            ast.root_id(),
+            NodeType::Section { level: 1 },
+            Some(hostile.into()),
+        );
+        ast.add_child_node(
+            id,
+            NodeType::CodeBlock {
+                language: Some(hostile.into()),
+            },
+            Some(hostile.into()),
+        );
+        ast.add_child_node(
+            id,
+            NodeType::CustomBlock {
+                kind: hostile.into(),
+            },
+            Some(hostile.into()),
+        );
+        ast.add_child_node(
+            id,
+            NodeType::Image {
+                url: "ok.png".into(),
+                alt: hostile.into(),
+                title: Some(hostile.into()),
+            },
+            None,
+        );
+        graph.add_diagnostic(Diagnostic::warning(hostile.into()).with_suggestion(hostile.into()));
+        let html = HtmlTransformer::new().transform(&ast, &graph);
+        assert!(!html.contains("<script>"));
+        assert!(html.contains(&format!("<title>{escaped}</title>")));
+        assert!(html.contains(&format!("alt=\"{escaped}\" title=\"{escaped}\"")));
+        assert!(html.contains(&format!("<p class=\"suggestion\">{escaped}</p>")));
+        assert!(html.contains(&format!("<pre class=\"code-block\"><code>{escaped}</code>")));
+        assert!(html.contains(&format!("class=\"block-header\">{escaped}</div>")));
     }
 }

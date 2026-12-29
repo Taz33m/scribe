@@ -1,7 +1,142 @@
 {
-  "entities": {},
-  "relations": {},
-  "diagnostics": [],
-  "entity_index": {},
-  "relation_index": {}
+  "entities": {
+    "decision_7": {
+      "id": "decision_7",
+      "entity_type": "Decision",
+      "content": "Keep two seats free for walk-up passengers.",
+      "metadata": {
+        "block_type": "decision"
+      },
+      "location": {
+        "line": 7,
+        "column": 1
+      }
+    },
+    "section_1": {
+      "id": "section_1",
+      "entity_type": "Section",
+      "content": "Night train pilot",
+      "metadata": {
+        "anchor": "night-train-pilot",
+        "level": "1"
+      },
+      "location": {
+        "line": 1,
+        "column": 1
+      }
+    },
+    "section_6": {
+      "id": "section_6",
+      "entity_type": "Section",
+      "content": "Ticketing",
+      "metadata": {
+        "anchor": "ticketing",
+        "level": "2"
+      },
+      "location": {
+        "line": 5,
+        "column": 1
+      }
+    },
+    "section_8": {
+      "id": "section_8",
+      "entity_type": "Section",
+      "content": "Rollout plan",
+      "metadata": {
+        "anchor": "rollout-plan",
+        "level": "2"
+      },
+      "location": {
+        "line": 11,
+        "column": 1
+      }
+    },
+    "todo_11": {
+      "id": "todo_11",
+      "entity_type": "Todo",
+      "content": "Publish the revised timetable.",
+      "metadata": {
+        "block_type": "todo"
+      },
+      "location": {
+        "line": 15,
+        "column": 1
+      }
+    }
+  },
+  "relations": {
+    "contains_decision_7": {
+      "id": "contains_decision_7",
+      "from": "section_6",
+      "to": "decision_7",
+      "relation_type": "Contains",
+      "metadata": {}
+    },
+    "contains_section_6": {
+      "id": "contains_section_6",
+      "from": "section_1",
+      "to": "section_6",
+      "relation_type": "Contains",
+      "metadata": {}
+    },
+    "contains_section_8": {
+      "id": "contains_section_8",
+      "from": "section_1",
+      "to": "section_8",
+      "relation_type": "Contains",
+      "metadata": {}
+    },
+    "contains_todo_11": {
+      "id": "contains_todo_11",
+      "from": "section_8",
+      "to": "todo_11",
+      "relation_type": "Contains",
+      "metadata": {}
+    }
+  },
+  "diagnostics": [
+    {
+      "severity": "Warning",
+      "message": "Broken local link: #rollout",
+      "location": [
+        3,
+        9
+      ],
+      "suggestion": "Use #rollout-plan to link to “Rollout plan”.",
+      "code": "broken-anchor",
+      "tags": []
+    },
+    {
+      "severity": "Warning",
+      "message": "TODO has no owner",
+      "location": [
+        15,
+        1
+      ],
+      "suggestion": "Add an Owner: @name line to the TODO.",
+      "code": "missing-owner",
+      "tags": []
+    }
+  ],
+  "entity_index": {
+    "decision": [
+      "decision_7"
+    ],
+    "section": [
+      "section_1",
+      "section_6",
+      "section_8"
+    ],
+    "todo": [
+      "todo_11"
+    ]
+  },
+  "relation_index": {
+    "contains": [
+      "contains_section_6",
+      "contains_section_8",
+      "contains_decision_7",
+      "contains_todo_11"
+    ]
+  }
 }

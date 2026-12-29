@@ -1,64 +1,64 @@
 //! Scribe - A deterministic, Rust-based semantic Markdown engine
-//! 
+//!
 //! This library provides a complete pipeline for parsing Markdown documents
 //! into a semantic knowledge graph, enabling analysis, queries, and transformations.
 
+pub mod ast;
+pub mod diagnostics;
+pub mod graph;
 pub mod lexer;
 pub mod parser;
-pub mod ast;
-pub mod semantic;
-pub mod graph;
 pub mod query;
+pub mod semantic;
 pub mod transform;
-pub mod diagnostics;
 
-pub use lexer::{Lexer, Token, TokenKind, Location};
-pub use parser::Parser;
 pub use ast::{Document, Node, NodeId};
+pub use diagnostics::{Diagnostic, DiagnosticCollector, Severity};
+pub use graph::{Entity, KnowledgeGraph, Relation};
+pub use lexer::{Lexer, Location, Token, TokenKind};
+pub use parser::Parser;
+pub use query::{Query, QueryEngine, QueryResult};
 pub use semantic::{SemanticEngine, SemanticPass};
-pub use graph::{KnowledgeGraph, Entity, Relation};
-pub use query::{QueryEngine, Query, QueryResult};
-pub use transform::{Transformer, HtmlTransformer};
-pub use diagnostics::{Diagnostic, Severity, DiagnosticCollector};
+pub use transform::{HtmlTransformer, Transformer};
 
 /// Main entry point for processing Markdown documents
 pub struct Scribe {
-    lexer: Lexer<'static>,
     parser: Parser,
     semantic_engine: SemanticEngine,
-    query_engine: QueryEngine,
 }
 
 impl Scribe {
     /// Create a new Scribe instance
     pub fn new() -> Self {
         Self {
-            lexer: Lexer::new(),
             parser: Parser::new(),
             semantic_engine: SemanticEngine::new(),
-            query_engine: QueryEngine::new(),
         }
     }
 
     /// Process a Markdown document from a string
-    pub fn process(&mut self, input: &str) -> Result<ProcessedDocument, Box<dyn std::error::Error>> {
+    pub fn process(
+        &mut self,
+        input: &str,
+    ) -> Result<ProcessedDocument, Box<dyn std::error::Error>> {
         // Phase 1: Lexical analysis - create a new lexer for each processing
         let mut lexer = Lexer::new();
         let tokens = lexer.tokenize(input)?;
-        
+
         // Phase 2: Parsing
         let document = self.parser.parse(tokens)?;
-        
+
         // Phase 3: Semantic analysis
         let graph = self.semantic_engine.analyze(&document)?;
-        
+
         // Phase 4: Query engine setup
-        self.query_engine.set_graph(graph.clone());
-        
+        let mut query_engine = QueryEngine::new();
+        query_engine.set_graph(graph.clone());
+
         Ok(ProcessedDocument {
             document,
             graph,
-            query_engine: self.query_engine.clone(),
+            query_engine,
         })
     }
 }
@@ -87,4 +87,17 @@ impl ProcessedDocument {
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
         self.graph.diagnostics().to_vec()
     }
+}
+
+impl Default for Scribe {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn analyze(input: &str) -> Result<String, String> {
+    let result = Scribe::new().process(input).map_err(|e| e.to_string())?;
+    serde_json::to_string_pretty(&result.graph).map_err(|e| e.to_string())
 }
