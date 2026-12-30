@@ -140,6 +140,16 @@ for (const width of [1280, 390, 320]) {
     await fits();
 
     const checked = await report();
+    // Switching comparisons through the toolbar must be atomic, even
+    // when the new folder is missing its expected file type.
+    await open("#build-example", current);
+    await wait("#site-status", "containing .html");
+    assert.deepEqual(await report(), checked);
+    await wait(".history", "## Departure");
+    assert.equal(
+      await find("#history-example").getAttribute("aria-current"),
+      "page",
+    );
     assert.equal(checked.history.revision, "release-1");
     assert.equal(checked.history.documents, 2);
     assert.equal(checked.history.suggested, 1);

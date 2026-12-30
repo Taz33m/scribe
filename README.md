@@ -4,7 +4,7 @@ The README still links to **First departure**. The heading now says **Rollout pl
 
 Scribe follows that paragraph through Git history and shows you where the link should go. You can compare two Markdown folders in the browser or run the same Rust engine in CI.
 
-**[Try a rename ↗](https://taz33m.github.io/scribe/#history)**　·　[Check a folder](https://taz33m.github.io/scribe/#folder)　·　[Compare a build](https://taz33m.github.io/scribe/#build)　·　[Install](#run-locally)　·　[Benchmarks](#verification)
+**[Try a rename ↗](https://taz33m.github.io/scribe/#history)**　·　[Open the editor](https://taz33m.github.io/scribe/)　·　[Check a folder](https://taz33m.github.io/scribe/#folder)　·　[Compare a build](https://taz33m.github.io/scribe/#build)　·　[Install](#run-locally)　·　[Benchmarks](#verification)
 
 [![Scribe compares First departure with Rollout plan and suggests docs/launch.md#rollout-plan](assets/history.png)](https://taz33m.github.io/scribe/#history)
 
@@ -98,9 +98,11 @@ A 2xx response confirms reachability. Scribe retries HEAD responses of 404, 405,
 
 [![Scribe highlighting lines 3 and 15 in the night train pilot, with controls to update the link and assign the task](assets/review.png)](https://taz33m.github.io/scribe/)
 
-In the [sample](example.md), choose **Update link**, enter `@ops`, then choose **Assign owner**. The review clears. Open **Records** to jump to the decision or task, then save the revised Markdown or export the graph.
+In the [editor](https://taz33m.github.io/scribe/), choose **Update link**, enter `@ops`, then choose **Assign owner**. The review clears. Open **Records** to jump to the decision or task, then save the revised Markdown or export the graph.
 
-The editor runs Rust through WebAssembly in a web worker. Files and pasted text stay in the tab. Save a copy before closing it. The editor accepts UTF-8 documents up to 256 KiB and 5,000 lines. Use the CLI for larger documents.
+Switch to **Preview** to read the formatted note. Links stay inactive and images appear as alt text so the preview makes no requests. Switch to **Source** to edit, or select a line number in the review to jump straight to the finding. The sun and moon buttons switch the editor between light and dark.
+
+The editor runs Rust through WebAssembly in a web worker. Only the editor theme is saved as a preference. Files and pasted text stay in the tab. Save a copy before closing it. The editor accepts UTF-8 documents up to 256 KiB and 5,000 lines. Use the CLI for larger documents.
 
 To run the same checks in a terminal, use `scribe example.md --check`.
 
@@ -177,4 +179,4 @@ The [nine-README benchmark](benchmarks/README.md) checks **99 heading locations*
 
 Run `cargo test --locked` for the Rust suite. [Build and test the browser version](benchmarks/README.md#browser-checks) or inspect [GitHub Actions](https://github.com/Taz33m/scribe/actions/workflows/ci.yml).
 
-[MIT license](LICENSE)
+[Editable Bleed design](assets/scribe.bleed) · [MIT license](LICENSE) · Local fonts include [Inter](web/fonts/inter-OFL.txt) and [JetBrains Mono](web/fonts/jetbrains-mono-OFL.txt).

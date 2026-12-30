@@ -102,6 +102,15 @@ pub fn analyze(input: &str) -> Result<String, String> {
     serde_json::to_string_pretty(&result.graph).map_err(|e| e.to_string())
 }
 
+/// Return only the document body. The editor's reading view keeps all
+/// destinations inert and substitutes alt text for image resources.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn preview(input: &str) -> Result<String, String> {
+    let result = Scribe::new().process(input).map_err(|e| e.to_string())?;
+    Ok(HtmlTransformer::new().render_fragment(&result.document))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod external;
 

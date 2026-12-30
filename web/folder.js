@@ -1,4 +1,4 @@
-import { $, download, element } from "./ui.js";
+import { $, download, element, icon } from "./ui.js";
 
 const example = [
   {
@@ -155,8 +155,6 @@ function showMode(folder) {
     node.hidden = !folder;
   for (const node of document.querySelectorAll(".document-mode"))
     node.hidden = folder;
-  if (document.activeElement !== document.body)
-    $(folder ? "#open-folder" : "#check-folder").focus();
 }
 
 export function setupFolder(worker) {
@@ -176,11 +174,38 @@ export function setupFolder(worker) {
     sourceName,
     exampleMode,
     comparisonName,
+    pendingComparison,
     review,
     scope,
     links,
     visible,
     selected;
+  const modes = {
+    editor: $("#back"),
+    folder: $("#check-folder"),
+    history: $("#history-example"),
+    build: $("#build-example"),
+  };
+  let mode = "editor";
+  function reviewMode() {
+    return review?.history ? "history" : review?.site ? "build" : "folder";
+  }
+  function navigate(key, push = true) {
+    mode = key;
+    showMode(key !== "editor");
+    for (const [name, button] of Object.entries(modes)) {
+      if (key === name) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    const hash = key === "editor" ? "" : "#" + key;
+    if (push && hash !== window.location.hash) {
+      window.history.pushState(
+        null,
+        "",
+        window.location.pathname + window.location.search + hash,
+      );
+    }
+  }
   const documents = new Map();
   const comparisonDocs = new Map();
 
@@ -189,10 +214,9 @@ export function setupFolder(worker) {
   }
 
   function failed(reason) {
-    if (comparisonName && json) {
+    if (pendingComparison && json) {
       // Keep the current review usable when the second folder is invalid.
-      comparisonName = null;
-      comparisonDocs.clear();
+      pendingComparison = null;
       report.disabled = false;
       showComparison(reason);
       return;
@@ -214,6 +238,10 @@ export function setupFolder(worker) {
     $("#folder-name").textContent = sourceName;
     $("#example-label").hidden = !!selection;
     $("#folder-example").hidden = !selection;
+    modes.history.title = selection
+      ? "Add previous folder"
+      : "Compare versions";
+    modes.build.title = selection ? "Add HTML folder" : "Compare a build";
     comparison.hidden = true;
     $("#folder-status").textContent = "Checking…";
     $("#position").textContent = "Link details";
@@ -223,7 +251,14 @@ export function setupFolder(worker) {
     details.replaceChildren();
     documents.clear();
     comparisonDocs.clear();
-    json = links = visible = review = comparisonName = files = null;
+    json =
+      links =
+      visible =
+      review =
+      comparisonName =
+      pendingComparison =
+      files =
+        null;
     try {
       const source = selection
         ? await readFolder(selection)
@@ -244,11 +279,12 @@ export function setupFolder(worker) {
   async function compare(kind, selection) {
     const id = ++job;
     const html = kind === "build";
-    comparisonName = selection
+    const name = selection
       ? selection[0].webkitRelativePath.split("/")[0]
       : html
         ? "site"
         : "night-train-v1";
+    pendingComparison = { name };
     report.disabled = true;
     showComparison(html ? "Checking HTML…" : "Comparing versions…");
     try {
@@ -258,14 +294,13 @@ export function setupFolder(worker) {
           ? exampleBuild
           : previousExample;
       if (id !== job) return;
-      for (const { path, text } of output)
-        if (text != null) comparisonDocs.set(path, text);
+      pendingComparison.output = output;
       if (html) worker.postMessage({ job: id, files, site: { files: output } });
       else
         worker.postMessage({
           job: id,
           files,
-          previous: { files: output, revision: comparisonName },
+          previous: { files: output, revision: name },
         });
     } catch (error) {
       if (id === job) failed(error.message);
@@ -275,10 +310,9 @@ export function setupFolder(worker) {
   function showComparison(status) {
     const { site, history } = review || {};
     comparison.hidden = false;
-    $("#history-example").hidden = $("#build-example").hidden =
-      !exampleMode || !!comparisonName;
+
     $("#open-previous").hidden = $("#open-site").hidden =
-      exampleMode || !!comparisonName;
+      exampleMode || !!comparisonName || !!pendingComparison;
     $("#remove-previous").hidden = !history;
     $("#remove-build").hidden = !site;
     scopes.hidden = !site && !history;
@@ -286,8 +320,12 @@ export function setupFolder(worker) {
       siteStatus.textContent =
         status ||
         (exampleMode
-          ? "Compare the example with an earlier version or its published pages."
+          ? "Choose History to trace a rename or Build to check the published HTML."
           : "Compare with an earlier Markdown folder or the matching MkDocs or mdBook output.");
+      return;
+    }
+    if (status) {
+      siteStatus.textContent = status;
       return;
     }
     siteStatus.textContent = history
@@ -320,9 +358,21 @@ export function setupFolder(worker) {
   worker.addEventListener("message", ({ data }) => {
     if (data.job !== job) return;
     if (data.error) return failed(data.error);
+    // Commit a replacement only after the engine has accepted the whole
+    // comparison. A rejected picker must leave the previous evidence intact.
+    if (pendingComparison) {
+      comparisonName = pendingComparison.name;
+      comparisonDocs.clear();
+      for (const { path, text } of pendingComparison.output)
+        if (text != null) comparisonDocs.set(path, text);
+      pendingComparison = null;
+    }
     json = data.json;
     report.disabled = false;
     review = JSON.parse(json);
+    if (mode !== "editor") {
+      navigate(reviewMode());
+    }
     showComparison();
     showLinks(
       review.site?.findings.length && !review.links.length
@@ -407,7 +457,9 @@ export function setupFolder(worker) {
       const link = visible[i];
       if (link.source !== source) {
         source = link.source;
-        fragment.append(element("h3", source));
+        const title = element("h3", source);
+        title.prepend(icon("file"));
+        fragment.append(title);
       }
       const row = element("button", null, "link-row");
       row.dataset.index = i;
@@ -429,6 +481,9 @@ export function setupFolder(worker) {
         element("bdi", link.url || "(empty)"),
         element("small", "L" + link.line),
       );
+      row
+        .querySelector(".state")
+        .prepend(icon(link.status === "uncertain" ? "alert" : link.status));
       row.onclick = () => select(i);
       row.onkeydown = (event) => {
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -547,9 +602,15 @@ export function setupFolder(worker) {
       prior.dataset.status = evidence.source_status;
       outcome.replaceChildren(prior, " → " + labels[link.status] + " in HTML");
     }
-    if (link.history) outcome.append(" · Repair from history");
+    if (!evidence)
+      outcome.prepend(
+        icon(link.status === "uncertain" ? "alert" : link.status),
+      );
     details.replaceChildren(
       outcome,
+      ...(link.history
+        ? [element("span", "Repair from history", "history-note")]
+        : []),
       element("h2", link.reason),
       element("code", link.url || "(empty)", "destination"),
     );
@@ -580,19 +641,31 @@ export function setupFolder(worker) {
     if (link.suggestion) {
       const caption = element("h3", "Suggested destination");
       if (navigator.clipboard) {
-        const copy = element("button", "Copy", "text");
+        const copy = element("button", "Copy", "primary");
+        copy.prepend(icon("copy"));
         copy.setAttribute("aria-live", "polite");
         copy.onclick = async () => {
           try {
             await navigator.clipboard.writeText(link.suggestion);
             copy.textContent = "Copied";
           } catch {
-            copy.textContent = "Select the link to copy it";
+            const selection = window.getSelection();
+            if (selection) {
+              selection.selectAllChildren(
+                suggestion.querySelector(".suggestion"),
+              );
+              copy.textContent = "Selected";
+            }
           }
         };
         caption.append(copy);
       }
-      details.append(caption, element("code", link.suggestion, "suggestion"));
+      const suggestion = element("div", null, "fix");
+      suggestion.append(
+        caption,
+        element("code", link.suggestion, "suggestion"),
+      );
+      details.append(suggestion);
     }
     if (link.kind === "external") {
       const hint = element(
@@ -605,40 +678,87 @@ export function setupFolder(worker) {
     details.scrollTop = 0;
   }
 
-  function openReview() {
-    showMode(true);
-    if (!job) {
-      const demo = window.location.hash.slice(1);
-      check(null, ["build", "history"].includes(demo) ? demo : null);
-    }
-  }
-  $("#check-folder").onclick = openReview;
-  $("#back").onclick = () => showMode(false);
-  if (["#folder", "#build", "#history"].includes(window.location.hash))
-    openReview();
-  $("#folder-example").onclick = () => check();
-  $("#build-example").onclick = () => check(null, "build");
-  $("#history-example").onclick = () => check(null, "history");
-  $("#remove-build").onclick = $("#remove-previous").onclick = () => {
+  function removeComparison() {
     comparisonDocs.clear();
-    comparisonName = null;
+    comparisonName = pendingComparison = review = json = null;
     comparison.hidden = true;
+    $("#position").textContent = "Link details";
+    $("#next").disabled = $("#previous").disabled = true;
+    filters.replaceChildren();
+    results.replaceChildren();
+    details.replaceChildren();
     report.disabled = true;
     worker.postMessage({ job: ++job, files });
+  }
+  function openMode(key, push = true) {
+    if (key === "editor") return navigate(key, push);
+    const desired = key === "history" || key === "build" ? key : null;
+    if (exampleMode || !job) {
+      const previousMode = reviewMode();
+      navigate(key, push);
+      if (!review || previousMode !== key) check(null, desired);
+      return;
+    }
+    if (!desired) {
+      navigate("folder", push);
+      if ((comparisonName || pendingComparison) && files) removeComparison();
+      return;
+    }
+    if (reviewMode() === desired) {
+      navigate(key, push);
+      return;
+    }
+    // Keep an open local tree when switching modes. Never open a picker
+    // from the back/forward buttons or discard a draft on navigation.
+    if (!files) {
+      navigate("folder", push);
+      if (push) picker.click();
+      return;
+    }
+    if (mode === "editor" || !push) {
+      const current = reviewMode();
+      navigate(current, push);
+      if (!push && current !== key)
+        window.history.replaceState(null, "", "#" + current);
+    }
+    if (push) (desired === "build" ? htmlPicker : previousPicker).click();
+  }
+  for (const [key, button] of Object.entries(modes))
+    button.onclick = () => openMode(key);
+  function fromURL() {
+    const name = window.location.hash.slice(1);
+    openMode(Object.hasOwn(modes, name) ? name : "editor", false);
+  }
+  fromURL();
+  window.addEventListener("popstate", fromURL);
+  $("#folder-example").onclick = () => {
+    navigate("folder");
+    check();
+  };
+  $("#remove-build").onclick = $("#remove-previous").onclick = () => {
+    navigate("folder");
+    removeComparison();
   };
   $("#open-site").onclick = () => htmlPicker.click();
   htmlPicker.onchange = () => {
-    if (htmlPicker.files.length) compare("build", htmlPicker.files);
+    if (htmlPicker.files.length) {
+      compare("build", htmlPicker.files);
+    }
     htmlPicker.value = "";
   };
   $("#open-previous").onclick = () => previousPicker.click();
   previousPicker.onchange = () => {
-    if (previousPicker.files.length) compare("history", previousPicker.files);
+    if (previousPicker.files.length) {
+      compare("history", previousPicker.files);
+    }
     previousPicker.value = "";
   };
   $("#open-folder").onclick = () => picker.click();
   picker.onchange = () => {
-    if (picker.files.length) check(picker.files);
+    if (picker.files.length) {
+      navigate("folder");
+      check(picker.files);
+    }
     picker.value = "";
   };
   $("#previous").onclick = () => select(selected - 1);

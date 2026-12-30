@@ -33,13 +33,37 @@ try {
       ),
     );
     const network = requests.length;
+    const src = page.locator("textarea");
+    const initial = await src.inputValue();
+    await button("Preview").click();
+    assert.equal(
+      await page.locator("#reading h1").innerText(),
+      "Night train pilot",
+    );
+    assert.equal(await page.locator("#reading .custom-block").count(), 2);
+    await button("Use light editor").press("Enter");
+    await button("Use dark editor").waitFor();
+    await button("Source").press("Enter");
+    assert(await src.evaluate((el) => document.activeElement === el));
+    assert.equal(await src.inputValue(), initial);
     await button("Update link").click();
     await count(1);
-    const src = page.locator("textarea");
     assert((await src.inputValue()).includes("(#rollout-plan)"));
     await page.locator("form input").fill("@ops");
     await button("Assign owner").click();
     await count(0);
+    const edited = await src.inputValue();
+    await button("History").click();
+    await page.locator("#details .history").waitFor();
+    await button("Build").click();
+    await page.locator('[data-scope="html"]').waitFor();
+    await page.goBack();
+    await page.locator("#details .history").waitFor();
+    await page.goForward();
+    await page.locator('[data-scope="html"]').waitFor();
+    await button("Editor").click();
+    assert.equal(await src.inputValue(), edited);
+    await button("Use dark editor").click();
     await button("Outline").click();
     await page.locator(".row").last().click();
     assert.equal(
@@ -74,15 +98,13 @@ try {
     await button("Reset example").click();
     await button("Replace").click();
     await count(2);
-    await page
-      .locator("#file")
-      .setInputFiles({
-        name: "書.md",
-        mimeType: "text/markdown",
-        buffer: Buffer.from(
-          "# 手順\n\n<img src=x onerror=alert()>\n\n## Next\n\n[bad](#oops)",
-        ),
-      });
+    await page.locator("#file").setInputFiles({
+      name: "書.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from(
+        "# 手順\n\n<img src=x onerror=alert()>\n\n## Next\n\n[bad](#oops)",
+      ),
+    });
     await count(1);
     assert.equal(await page.locator("img").count(), 1);
     await page.locator("select").selectOption("#next");
@@ -90,6 +112,22 @@ try {
     await count(0);
     await src.fill("~~~\n# test");
     await count(1);
+    await src.fill(
+      "# Sample\n\n[external](https://example.org/) ![portrait](https://example.org/test.png)\n\n<img src=x onerror=alert()>",
+    );
+    await count(0);
+    await button("Preview").click();
+    await page.locator("#reading h1").waitFor();
+    assert.equal(
+      await page
+        .locator(
+          "#reading a, #reading img, #reading script, #reading [src], #reading [href]",
+        )
+        .count(),
+      0,
+    );
+    assert.match(await page.locator("#reading").innerText(), /portrait/);
+    await button("Source").click();
     await src.fill("");
     await count(0);
     assert.deepEqual(errors, []);

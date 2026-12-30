@@ -1,4 +1,4 @@
-import { $, element, download } from "./ui.js";
+import { $, element, download, icon } from "./ui.js";
 import { setupFolder } from "./folder.js";
 
 const editor = $("textarea"),
@@ -18,7 +18,111 @@ let revision = 0,
   view = "review";
 let lines, offsets, sections, records, issues;
 
+const reading = $("#reading");
+const paper = $(".document-mode .paper");
+let light = false;
+function appearance(value) {
+  light = value;
+  paper.classList.toggle("light", light);
+  const toggle = $("#theme");
+  toggle.replaceChildren(icon(light ? "moon" : "sun"));
+  toggle.title = light ? "Use dark editor" : "Use light editor";
+  toggle.setAttribute("aria-label", toggle.title);
+}
+try {
+  appearance(localStorage.getItem("scribe-editor") === "light");
+} catch {
+  appearance(false);
+}
+$("#theme").onclick = () => {
+  appearance(!light);
+  try {
+    localStorage.setItem("scribe-editor", light ? "light" : "dark");
+  } catch {
+    /* The in-memory preference still works in private browsing. */
+  }
+};
+
+function position() {
+  if (!reading.hidden || !lines || editor.classList.contains("plain")) return;
+  const at =
+    editor.selectionDirection === "backward"
+      ? editor.selectionStart
+      : editor.selectionEnd;
+  let line = 0;
+  while (line + 1 < offsets.length && offsets[line + 1] <= at) line++;
+  $("#cursor").textContent =
+    "Ln " +
+    (line + 1) +
+    ", Col " +
+    ([...editor.value.slice(offsets[line], at)].length + 1);
+}
+
+for (const type of ["keyup", "click", "select", "selectionchange"])
+  editor.addEventListener(type, position);
+
+function showPreview(show) {
+  $("#source").setAttribute("aria-pressed", !show);
+  $("#preview").setAttribute("aria-pressed", show);
+  $(".editor").hidden = show;
+  reading.hidden = !show;
+  if (!show) {
+    reading.replaceChildren();
+    position();
+    return;
+  }
+  reading.textContent = "Rendering…";
+  $("#cursor").textContent = "Preview · links and images inactive";
+  worker.postMessage({ source: editor.value, revision, preview: true });
+}
+
+$("#source").onclick = () => {
+  showPreview(false);
+  editor.focus();
+};
+$("#preview").onclick = () => showPreview(true);
+
+// Parse the Rust export in an inert template. Recreate only text and
+// formatting nodes, never URL attributes, event handlers or user IDs.
+function renderPreview(body) {
+  const template = document.createElement("template");
+  template.innerHTML = body;
+  const tags = new Set(
+    "h1 h2 h3 h4 h5 h6 p div pre blockquote strong em code ol ul li hr br span".split(
+      " ",
+    ),
+  );
+  function safe(node) {
+    if (node.nodeType === Node.TEXT_NODE)
+      return document.createTextNode(node.data);
+    const tag = node.localName;
+    if (tag === "img")
+      return element("span", node.getAttribute("alt") || "Image", "image-alt");
+    const el = element(tags.has(tag) ? tag : "span");
+    if (tag === "a") el.className = "inline-link";
+    if (tag === "ol") el.start = node.start;
+    if (tag === "div") {
+      for (const cls of [
+        "custom-block",
+        "block-header",
+        "block-content",
+        "todo",
+      ]) {
+        if (node.classList.contains(cls)) el.classList.add(cls);
+      }
+    }
+    for (const child of node.childNodes) el.append(safe(child));
+    return el;
+  }
+  const output = document.createDocumentFragment();
+  for (const child of template.content.childNodes) output.append(safe(child));
+  reading.replaceChildren(output);
+  if (!reading.textContent.trim()) reading.textContent = "Nothing to preview.";
+  reading.scrollTop = 0;
+}
+
 function jump(line) {
+  showPreview(false);
   editor.focus();
   editor.setSelectionRange(
     offsets[line - 1],
@@ -31,14 +135,29 @@ function jump(line) {
 }
 
 function paint() {
-  const flags = new Set(issues.map((d) => d.location?.[0]));
+  const flags = new Map(issues.map((d) => [d.location?.[0], d]));
   const titles = new Set(sections.map((s) => s.location.line));
   const blocks = new Set(records.map((r) => r.location.line));
   const fragment = document.createDocumentFragment();
   lines.forEach((text, i) => {
     const row = element("span", text, "line");
     row.dataset.line = i + 1;
-    row.classList.toggle("flag", flags.has(i + 1));
+    const flag = flags.get(i + 1);
+    if (flag) {
+      row.classList.add("flag");
+      row.classList.toggle("task", flag.code === "missing-owner");
+      if (flag.code === "broken-anchor") {
+        const anchor = flag.message.split(": ")[1];
+        const from = [...text].slice(0, flag.location[1] - 1).join("").length;
+        const at = text.indexOf("](" + anchor + ")", from);
+        if (at !== -1)
+          row.replaceChildren(
+            text.slice(0, at + 2),
+            element("mark", anchor),
+            text.slice(at + 2 + anchor.length),
+          );
+      }
+    }
     row.classList.toggle("heading", titles.has(i + 1));
     row.classList.toggle("directive", blocks.has(i + 1));
     fragment.append(row);
@@ -65,13 +184,14 @@ function update() {
   clearTimeout(timer);
   graph = json = null;
   sections = records = issues = [];
-  $("#export").disabled = true;
+  $("#export").disabled = $("#preview").disabled = true;
   $("#count").textContent = "…";
   panel.replaceChildren();
   lines = source.split("\n");
   const large = lines.length > 5000 || new Blob([source]).size > maxBytes;
   editor.classList.toggle("plain", large);
   if (large) {
+    $("#cursor").textContent = "Plain text";
     mirror.replaceChildren();
     message(
       "Document too large",
@@ -87,6 +207,7 @@ function update() {
     return offset;
   });
   paint();
+  position();
   status.textContent = "Checking…";
   timer = setTimeout(() => worker.postMessage({ source, revision }), 100);
 }
@@ -99,6 +220,13 @@ function failed(reason) {
 worker.onerror = () => failed("Reload the page to restart the engine.");
 worker.onmessage = ({ data }) => {
   if (data.revision !== revision) return;
+  if (data.preview || data.body !== undefined) {
+    if (!reading.hidden) {
+      if (data.error) reading.textContent = data.error;
+      else renderPreview(data.body);
+    }
+    return;
+  }
   if (data.error) return failed(data.error);
   json = data.json;
   graph = JSON.parse(json);
@@ -108,7 +236,7 @@ worker.onmessage = ({ data }) => {
   sections = entities.filter((e) => e.entity_type === "Section");
   records = entities.filter((e) => e.metadata.block_type);
   issues = graph.diagnostics;
-  $("#export").disabled = false;
+  $("#export").disabled = $("#preview").disabled = false;
   $("#count").textContent = issues.length;
   $("#count").classList.toggle("clean", !issues.length);
   status.textContent = [
@@ -120,6 +248,7 @@ worker.onmessage = ({ data }) => {
     .join(" · ");
   paint();
   render();
+  if (!reading.hidden) showPreview(true);
 };
 
 function repair(article, field, label, apply) {
@@ -136,9 +265,17 @@ function repair(article, field, label, apply) {
 
 function finding(d) {
   const item = element("article");
+  const symbol = element("span", null, "signal");
+  const task = d.code === "missing-owner";
+  if (task) item.className = "task";
+  symbol.append(
+    icon(task ? "owner" : d.code === "broken-anchor" ? "broken" : "alert"),
+  );
+  item.append(symbol);
   const [line, column] = d.location || [];
   if (line) {
-    const button = element("button", "Line " + line + " ↗", "jump");
+    const button = element("button", "Line " + line, "jump");
+    button.append(icon("arrow"));
     button.onclick = () => jump(line);
     item.append(button);
   }
@@ -262,8 +399,11 @@ tabs.forEach(
     }),
 );
 
-function load(source, name) {
+function load(source, name, isExample = true) {
+  $("#doc-example").hidden = !isExample;
+  showPreview(false);
   editor.value = source;
+  editor.setSelectionRange(0, 0);
   editor.scrollTop = editor.scrollLeft = 0;
   saved = editor.value;
   $("#filename").textContent = name;
@@ -271,12 +411,12 @@ function load(source, name) {
   tabs.forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
   update();
 }
-function replace(source, name) {
-  if (saved === editor.value) return load(source, name);
+function replace(source, name, isExample = true) {
+  if (saved === editor.value) return load(source, name, isExample);
   const dialog = $("#confirm");
   dialog.returnValue = "";
   dialog.onclose = () => {
-    if (dialog.returnValue === "replace") load(source, name);
+    if (dialog.returnValue === "replace") load(source, name, isExample);
   };
   dialog.showModal();
 }
@@ -295,6 +435,7 @@ $("#file").onchange = async (event) => {
         await file.arrayBuffer(),
       ),
       file.name,
+      false,
     );
   } catch {
     status.textContent = "Could not open file as UTF-8.";
@@ -307,6 +448,7 @@ function save(extension, body, type) {
   download(stem + extension, body, type);
 }
 $("#save").onclick = () => save(".md", editor.value, "text/markdown");
+$("#export").append(icon("save"));
 $("#export").onclick = () => save(".json", json, "application/json");
 
 try {

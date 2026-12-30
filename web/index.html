@@ -14,146 +14,228 @@
     <title>Scribe — Markdown review</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2050%2056%22%3E%0A%3Cpath%20fill=%22%23be3a1c%22%20d=%22M4%2049C9%2037%203%2018%2044%203l-3%2012-10%207%209-3c-2%205-4%208-8%2011l-12%204%208%201-15%207c6-12%2013-20%2022-28C21%2023%2013%2036%206%2052Z%22/%3E%0A%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2032%22%20fill%3D%22%23354ff3%22%3E%0A%20%20%3Cpath%20d%3D%22M14%202h22l-6%207H8zm-4%2010h22l-6%207H4zM6%2022h22l-6%207H0z%22%2F%3E%0A%3C%2Fsvg%3E"
+    />
+    <link
+      rel="preload"
+      as="font"
+      href="fonts/inter.woff2"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      href="fonts/jetbrains-mono.woff2"
+      type="font/woff2"
+      crossorigin
     />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <header>
-      <h1><img src="mark.svg" width="47" height="53" alt="" />Scribe</h1>
-      <a class="repo" href="https://github.com/Taz33m/scribe">GitHub ↗</a>
-      <nav aria-label="Document controls" class="document-mode">
-        <button id="check-folder" class="text">Check folder</button>
+      <div class="mast">
+        <h1><img src="mark.svg" width="34" height="31" alt="" />Scribe</h1>
+        <nav aria-label="Workspace">
+          <button id="back" data-icon="editor" aria-current="page">
+            Editor
+          </button>
+          <button id="check-folder" data-icon="folder">Folder</button>
+          <button id="history-example" data-icon="history">History</button>
+          <button id="build-example" data-icon="build">Build</button>
+        </nav>
+        <span class="local" title="Files are processed in this browser"
+          >Local only</span
+        >
+        <a
+          class="repo"
+          href="https://github.com/Taz33m/scribe"
+          data-icon="arrow"
+          target="_blank"
+          rel="noopener"
+          >GitHub</a
+        >
+      </div>
+    </header>
+    <div class="workspace">
+      <div
+        class="tools document-mode"
+        role="group"
+        aria-label="Document controls"
+      >
+        <div class="identity">
+          <strong id="filename">night-train.md</strong
+          ><span class="sample" id="doc-example">Example</span>
+        </div>
+        <button class="text" id="reset" data-icon="reset" disabled>
+          Reset example
+        </button>
         <input
           id="file"
           type="file"
           accept=".md,.markdown,.txt,text/plain,text/markdown"
           hidden
         />
-        <button id="open" disabled>
-          <svg viewBox="0 0 24 24">
-            <path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z" /></svg
-          >Open file
-        </button>
-        <button id="save" class="dark" disabled>
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
-          >Save .md
-        </button>
-      </nav>
-      <nav aria-label="Folder controls" class="folder-mode" hidden>
-        <button id="back" class="text">← Editor</button>
-        <button id="folder-example" hidden>Try example</button>
-        <input id="directory" type="file" webkitdirectory multiple hidden />
-        <button id="open-folder" class="dark">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z" /></svg
-          >Open folder
-        </button>
-      </nav>
-    </header>
-    <main class="document-mode">
-      <section class="paper" aria-label="Markdown source">
-        <div class="bar">
-          <strong id="filename">night-train.md</strong>
-          <button class="text" id="reset" disabled>Reset example</button>
-        </div>
-        <div class="editor">
-          <pre id="mirror" aria-hidden="true"></pre>
-          <textarea
-            aria-label="Markdown"
-            wrap="off"
-            spellcheck="false"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            disabled
-          ></textarea>
-        </div>
-      </section>
-      <section class="review" aria-label="Analysis">
-        <div class="bar" role="group" aria-label="Inspect document">
-          <button aria-pressed="true" data-view="review">
-            Review <span id="count">…</span>
-          </button>
-          <button aria-pressed="false" data-view="outline">Outline</button>
-          <button aria-pressed="false" data-view="records">Records</button>
-        </div>
-        <div id="panel"></div>
-      </section>
-    </main>
-    <footer class="document-mode">
-      <span id="status" role="status">Loading the Rust engine…</span>
-      <span class="local">Processed in this browser</span>
-      <button class="text" id="export" disabled>Export graph ↓ JSON</button>
-    </footer>
-    <main id="folder" class="folder-mode" aria-label="Folder review" hidden>
-      <div id="comparison" hidden>
-        <div id="scopes" role="group" aria-label="Review results" hidden>
-          <button data-scope="markdown">Markdown <span></span></button>
-          <button data-scope="changed">Changed <span></span></button>
-          <button data-scope="html">HTML issues <span></span></button>
-          <button data-scope="history" hidden>
-            History repairs <span></span>
-          </button>
-        </div>
-        <span id="site-status" role="status"></span>
-        <input
-          id="previous-directory"
-          type="file"
-          webkitdirectory
-          multiple
-          hidden
-        />
-        <input
-          id="html-directory"
-          type="file"
-          webkitdirectory
-          multiple
-          hidden
-        />
-        <button id="history-example" hidden>Try a rename</button>
-        <button id="build-example" hidden>Compare sample build</button>
-        <button id="open-previous" aria-describedby="site-status" hidden>
-          Add previous folder
-        </button>
-        <button id="open-site" aria-describedby="site-status" hidden>
-          Add HTML folder
-        </button>
-        <button id="remove-build" class="text" hidden>Remove build</button>
-        <button id="remove-previous" class="text" hidden>
-          Remove previous
+        <button id="open" data-icon="folder" disabled>Open file</button>
+        <button id="save" class="primary" data-icon="save" disabled>
+          Save .md
         </button>
       </div>
-      <section class="paper" aria-label="Links by source file">
-        <div class="bar">
-          <strong id="folder-name"></strong>
-          <span id="example-label">Example</span>
-          <span id="folder-status" role="status"></span>
+      <div
+        class="tools folder-mode"
+        role="group"
+        aria-label="Folder controls"
+        hidden
+      >
+        <div class="identity">
+          <strong id="folder-name"></strong
+          ><span class="sample" id="example-label">Example</span>
         </div>
-        <div id="filters" role="group" aria-label="Filter links"></div>
-        <div id="results"></div>
-      </section>
-      <section class="review" aria-label="Link details">
-        <div class="bar">
-          <strong id="position" role="status"></strong>
-          <button id="previous" disabled>← Previous</button>
-          <button id="next" disabled>Next →</button>
+        <button class="text" id="folder-example" data-icon="reset" hidden>
+          Try example
+        </button>
+        <input id="directory" type="file" webkitdirectory multiple hidden />
+        <button id="open-folder" data-icon="folder">Open folder</button>
+        <button
+          class="primary"
+          id="report"
+          aria-label="Download JSON report"
+          data-icon="save"
+          disabled
+        >
+          Report<span class="format">JSON</span>
+        </button>
+      </div>
+      <main class="document-mode">
+        <section class="paper" aria-label="Markdown source">
+          <div class="bar" role="group" aria-label="Document view">
+            <button
+              class="tab"
+              id="source"
+              data-icon="code"
+              aria-pressed="true"
+            >
+              Source
+            </button>
+            <button
+              class="tab"
+              id="preview"
+              data-icon="preview"
+              aria-pressed="false"
+              disabled
+            >
+              Preview
+            </button>
+            <button
+              class="text"
+              id="theme"
+              data-icon="sun"
+              aria-label="Use light editor"
+              title="Use light editor"
+            ></button>
+          </div>
+          <div class="editor">
+            <pre id="mirror" aria-hidden="true"></pre>
+            <textarea
+              aria-label="Markdown"
+              wrap="soft"
+              spellcheck="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              disabled
+            ></textarea>
+          </div>
+          <div
+            id="reading"
+            hidden
+            tabindex="0"
+            aria-label="Document preview"
+          ></div>
+          <div class="meta">
+            <span id="cursor">Ln 1, Col 1</span><span>Markdown</span>
+          </div>
+        </section>
+        <section class="review" aria-label="Analysis">
+          <div class="bar" role="group" aria-label="Inspect document">
+            <button aria-pressed="true" data-view="review">
+              Review <span id="count">…</span>
+            </button>
+            <button aria-pressed="false" data-view="outline">Outline</button>
+            <button aria-pressed="false" data-view="records">Records</button>
+          </div>
+          <div id="panel"></div>
+          <button id="export" data-icon="export" disabled>
+            Export graph <span>JSON</span>
+          </button>
+        </section>
+      </main>
+      <footer class="document-mode">
+        <span id="status" role="status">Loading the Rust engine…</span>
+        <span data-icon="lock">Processed in this browser</span>
+      </footer>
+      <main id="folder" class="folder-mode" aria-label="Folder review" hidden>
+        <div id="comparison" hidden>
+          <div id="scopes" role="group" aria-label="Review results" hidden>
+            <button data-scope="markdown">Markdown <span></span></button>
+            <button data-scope="changed">Changed <span></span></button>
+            <button data-scope="html">HTML issues <span></span></button>
+            <button data-scope="history" hidden>
+              History repairs <span></span>
+            </button>
+          </div>
+          <span id="site-status" role="status"></span>
+          <input
+            id="previous-directory"
+            type="file"
+            webkitdirectory
+            multiple
+            hidden
+          />
+          <input
+            id="html-directory"
+            type="file"
+            webkitdirectory
+            multiple
+            hidden
+          />
+
+          <button id="open-previous" aria-describedby="site-status" hidden>
+            Add previous folder
+          </button>
+          <button id="open-site" aria-describedby="site-status" hidden>
+            Add HTML folder
+          </button>
+          <button id="remove-build" class="text" hidden>Remove build</button>
+          <button id="remove-previous" class="text" hidden>
+            Remove previous
+          </button>
         </div>
-        <div id="details" tabindex="0"></div>
-      </section>
-    </main>
-    <footer class="folder-mode" hidden>
-      <span>Read-only · Processed in this browser</span>
-      <button class="text" id="report" disabled>Download report ↓ JSON</button>
-    </footer>
+        <section class="paper" aria-label="Links by source file">
+          <div id="filters" role="group" aria-label="Filter links"></div>
+          <div id="results"></div>
+        </section>
+        <section class="review" aria-label="Link details">
+          <div class="bar">
+            <strong id="position" role="status"></strong>
+            <button id="previous" data-icon="left" disabled>Previous</button>
+            <button id="next" data-icon="right" disabled>Next</button>
+          </div>
+          <div id="details" tabindex="0"></div>
+        </section>
+      </main>
+      <footer class="folder-mode" hidden>
+        <span id="folder-status" role="status"></span>
+        <span data-icon="lock">Read-only · Processed in this browser</span>
+      </footer>
+    </div>
     <dialog id="confirm">
       <form method="dialog">
         <h2>Replace this document?</h2>
         <p>Save a copy first if you want to keep your edits.</p>
         <button value="cancel" autofocus>Cancel</button>
-        <button value="replace" class="dark">Replace</button>
+        <button value="replace" class="primary">Replace</button>
       </form>
     </dialog>
   </body>
