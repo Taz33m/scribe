@@ -261,7 +261,7 @@ footer svg {
   gap: 13px;
   margin-right: auto;
 }
-.identity strong {
+.identity :is(strong, h2) {
   font-size: clamp(21px, 2vw, 29px);
   letter-spacing: -0.045em;
   font-weight: 650;
@@ -900,6 +900,9 @@ button.link-row {
   color: var(--blue);
   background: var(--pale);
 }
+.link-row[aria-current] small {
+  color: var(--blue);
+}
 .link-row[aria-current] bdi {
   font-weight: 600;
 }
@@ -1320,7 +1323,7 @@ dialog button {
     flex-basis: 100%;
     gap: 10px;
   }
-  .identity strong {
+  .identity :is(strong, h2) {
     font-size: 21px;
   }
   .tools button {
