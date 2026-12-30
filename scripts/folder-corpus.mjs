@@ -10,7 +10,7 @@ try {
   const errors = [];
   const requests = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("http://127.0.0.1:4893/#folder");
+  await page.goto("http://127.0.0.1:4893/#folder", { waitUntil: "networkidle" });
   await page.getByText("Missing heading", { exact: true }).waitFor();
   page.on("request", (r) => requests.push(r.url()));
   await page.locator("#directory").setInputFiles(process.argv[2]);

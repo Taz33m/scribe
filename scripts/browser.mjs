@@ -17,7 +17,7 @@ try {
     });
     page.on("request", (r) => requests.push(r.url()));
     const url = process.argv[2] || "http://127.0.0.1:4893/";
-    await page.goto(url);
+    await page.goto(url, { waitUntil: "networkidle" });
     const count = async (n) =>
       page.waitForFunction(
         (n) => document.querySelector("#count").textContent === String(n),

@@ -79,7 +79,7 @@ for (const width of [1280, 390, 320]) {
         return read.call(this);
       };
     });
-    await page.goto(url);
+    await page.goto(url, { waitUntil: "networkidle" });
     await waitForText("#count", "2");
     page.on("request", (r) => requests.push(r.url()));
     await find("textarea").fill("# Unsaved draft");
