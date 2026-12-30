@@ -11,8 +11,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 
 const url = process.argv[2] || "http://127.0.0.1:4893/";
-// Keep each directory selection isolated. Reopening the same path in a
-// second Chrome context can leave the file chooser waiting for its input event.
+// Use independent Chrome sessions and fixtures for each screen size.
 for (const width of [1280, 390, 320]) {
   const browser = await chromium.launch({ channel: "chrome" });
   const root = mkdtempSync(join(tmpdir(), "scribe-links-"));
@@ -111,11 +110,23 @@ for (const width of [1280, 390, 320]) {
     assert.equal((await report()).links.length, 6);
 
     const open = async (path) => {
-      const [chooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        find("#open-folder").click(),
-      ]);
-      await chooser.setFiles(path);
+      // Linux headless Chrome fails to dispatch the directory input event
+      // at phone widths. Keep layout and interaction assertions at their
+      // original sizes and isolate the browser's native file handoff.
+      const widen = process.platform === "linux" && width < 800;
+      const viewport = page.viewportSize();
+      await find("#open-folder").click({ trial: true });
+      if (widen) await page.setViewportSize({ ...viewport, width: 1280 });
+      try {
+        const [chooser] = await Promise.all([
+          page.waitForEvent("filechooser"),
+          find("#open-folder").click(),
+        ]);
+        await chooser.setFiles(path);
+      } finally {
+        if (widen) await page.setViewportSize(viewport);
+      }
+      assert.equal(await page.evaluate(() => innerWidth), width);
     };
     await open(folder);
     await waitForText("#folder-name", "guides");
