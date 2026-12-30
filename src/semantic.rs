@@ -112,15 +112,27 @@ impl Default for SemanticEngine {
     }
 }
 
-/// Compute the same unique fragment identifiers for HTML and graph links.
-/// Keep the full set of used IDs because a literal "foo-1" may follow two "foo" titles.
-pub fn section_anchors(ast: &AST) -> HashMap<NodeId, String> {
-    let mut anchors = HashMap::new();
-    let mut used = HashSet::new();
-    let mut next_suffix = HashMap::new();
-    for section in ast.section_hierarchy() {
-        let title = section.content.as_deref().unwrap_or_default();
-        let mut base = title
+/// Allocate unique heading IDs in source order, including when a literal
+/// "foo-1" follows two "foo" headings.
+#[derive(Default)]
+pub(crate) struct Slugs {
+    used: HashSet<String>,
+    next: HashMap<String, usize>,
+}
+
+impl Slugs {
+    pub(crate) fn reserve(&mut self, base: String) -> String {
+        let mut anchor = base.clone();
+        let suffix = self.next.entry(base.clone()).or_insert(1);
+        while !self.used.insert(anchor.clone()) {
+            anchor = format!("{base}-{suffix}");
+            *suffix += 1;
+        }
+        anchor
+    }
+
+    pub(crate) fn heading(&mut self, title: &str) -> String {
+        let base = title
             .to_lowercase()
             .chars()
             .filter(|c| c.is_alphanumeric() || c.is_whitespace() || matches!(c, '-' | '_'))
@@ -128,18 +140,25 @@ pub fn section_anchors(ast: &AST) -> HashMap<NodeId, String> {
             .split_whitespace()
             .collect::<Vec<_>>()
             .join("-");
-        if base.is_empty() {
-            base = "section".into();
-        }
-        let mut anchor = base.clone();
-        let suffix = next_suffix.entry(base.clone()).or_insert(1);
-        while !used.insert(anchor.clone()) {
-            anchor = format!("{base}-{suffix}");
-            *suffix += 1;
-        }
-        anchors.insert(section.id, anchor);
+        self.reserve(if base.is_empty() {
+            "section".into()
+        } else {
+            base
+        })
     }
-    anchors
+}
+
+pub fn section_anchors(ast: &AST) -> HashMap<NodeId, String> {
+    let mut slugs = Slugs::default();
+    ast.section_hierarchy()
+        .into_iter()
+        .map(|section| {
+            (
+                section.id,
+                slugs.heading(section.content.as_deref().unwrap_or_default()),
+            )
+        })
+        .collect()
 }
 
 fn node_id(kind: &str, id: NodeId) -> EntityId {

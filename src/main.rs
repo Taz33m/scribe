@@ -1,4 +1,5 @@
 use clap::{Parser, ValueEnum};
+use scribe::links::{disk, Report, Status};
 use scribe::transform::{OutlineTransformer, SummaryTransformer};
 use scribe::{Scribe, Severity, Transformer};
 use std::fs;
@@ -20,7 +21,7 @@ enum Format {
     about = "Review Markdown links and decisions, or export a document"
 )]
 struct Cli {
-    /// Markdown path, or - to read stdin
+    /// Markdown path or - for stdin. Use --links for a project directory.
     input: String,
 
     /// Write the result to this file instead of stdout
@@ -38,9 +39,94 @@ struct Cli {
     /// Print findings and exit 1 on warnings or errors
     #[arg(long)]
     check: bool,
+
+    /// Review Markdown links and images in a directory or file. Exit 1 on broken links
+    #[arg(long)]
+    links: bool,
+
+    /// Also check public HTTP(S) URLs. Sends network requests. Implies --links
+    #[arg(long)]
+    external: bool,
+
+    /// Maximum unique web destinations for --external
+    #[arg(long, requires = "external")]
+    limit: Option<usize>,
+
+    /// Project boundary for reviewing links from one Markdown file
+    #[arg(long)]
+    root: Option<std::path::PathBuf>,
+}
+
+fn show_links(report: &Report, verbose: bool) {
+    let (mut ok, mut broken, mut uncertain, mut skipped) = (0, 0, 0, 0);
+    for link in &report.links {
+        match link.status {
+            Status::Ok => ok += 1,
+            Status::Broken => broken += 1,
+            Status::Uncertain => uncertain += 1,
+            Status::Skipped => skipped += 1,
+        }
+        if verbose || matches!(link.status, Status::Broken | Status::Uncertain) {
+            let code = link
+                .http_status
+                .map(|s| format!(" (HTTP {s})"))
+                .unwrap_or_default();
+            eprintln!(
+                "{}:{}:{}: {:?}: {}{code} — {:?}",
+                link.source.escape_debug(),
+                link.line,
+                link.column,
+                link.status,
+                link.reason,
+                link.url
+            );
+            if let Some(suggestion) = &link.suggestion {
+                eprintln!("  Try {suggestion:?}");
+            }
+        }
+    }
+    let suffix = if report.documents == 1 { "" } else { "s" };
+    eprintln!("{} document{suffix} · {ok} verified · {broken} broken · {uncertain} uncertain · {skipped} skipped",report.documents);
+}
+
+fn check_links(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
+    if cli
+        .format
+        .is_some_and(|format| !matches!(format, Format::Json))
+    {
+        return Err("--links supports text diagnostics or -f json".into());
+    }
+    let mut report = disk::scan(Path::new(&cli.input), cli.root.as_deref())?;
+    if cli.external {
+        report.check_external(cli.limit.unwrap_or(25));
+    }
+    report.redact_external();
+    let failed = report.links.iter().any(|l| l.status == Status::Broken);
+    if cli.format.is_none() && cli.output.is_none() || cli.diagnostics || cli.check {
+        show_links(&report, cli.diagnostics);
+    }
+    if cli.format.is_some() || cli.output.is_some() {
+        let data = serde_json::to_vec_pretty(&report)?;
+        if let Some(path) = cli.output {
+            fs::File::create_new(&path)
+                .map_err(|e| format!("{path}: {e}"))?
+                .write_all(&data)?;
+        } else if let Err(e) = io::stdout().lock().write_all(&data) {
+            if e.kind() != io::ErrorKind::BrokenPipe {
+                return Err(e.into());
+            }
+        }
+    }
+    Ok(failed)
 }
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
+    if cli.links || cli.external {
+        return check_links(cli);
+    }
+    if cli.root.is_some() {
+        return Err("--root requires --links or --external".into());
+    }
     let mut input = String::new();
     if cli.input == "-" {
         io::stdin().read_to_string(&mut input)?;

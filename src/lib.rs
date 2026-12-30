@@ -101,3 +101,18 @@ pub fn analyze(input: &str) -> Result<String, String> {
     let result = Scribe::new().process(input).map_err(|e| e.to_string())?;
     serde_json::to_string_pretty(&result.graph).map_err(|e| e.to_string())
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod external;
+
+pub mod links;
+
+/// Folder review uses the same in-memory index as the CLI and has no network access.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn review_links(input: &str) -> Result<String, String> {
+    let project = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let mut report = links::review(project, None)?;
+    report.redact_external();
+    serde_json::to_string(&report).map_err(|e| e.to_string())
+}

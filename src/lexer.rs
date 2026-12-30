@@ -297,14 +297,14 @@ fn label<'a>(events: &mut pulldown_cmark::OffsetIter<'a>) -> String {
 }
 
 /// Track one-based character columns while consuming byte spans in order.
-struct Cursor<'a> {
+pub(crate) struct Cursor<'a> {
     input: &'a str,
     offset: usize,
     location: Location,
 }
 
 impl<'a> Cursor<'a> {
-    fn new(input: &'a str) -> Self {
+    pub(crate) fn new(input: &'a str) -> Self {
         Self {
             input,
             offset: 0,
@@ -312,7 +312,7 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn at(&mut self, offset: usize) -> Location {
+    pub(crate) fn at(&mut self, offset: usize) -> Location {
         if offset < self.offset {
             *self = Self::new(self.input);
         }
@@ -333,6 +333,10 @@ struct Block<'a> {
     kind: &'a str,
     body: &'a str,
     closed: bool,
+}
+
+pub(crate) fn markdown_body(input: &str) -> Cow<'_, str> {
+    mask_blocks(input).0
 }
 
 /// Substitute a thematic break for each custom block. Keeping every byte
