@@ -508,6 +508,42 @@ nav .text {
 #folder {
   grid-template-columns: 46% 54%;
 }
+#folder:has(#comparison:not([hidden])) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#comparison {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 58px;
+}
+#site-status {
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+}
+#open-site {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#remove-build {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#remove-build:hover {
+  color: var(--red);
+}
+#scopes {
+  margin-right: auto;
+}
+#scopes button {
+  white-space: nowrap;
+  min-height: 58px;
+}
 #folder-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -541,13 +577,17 @@ nav .text {
 nav .text:hover {
   color: var(--red);
 }
-#filters {
+#filters,
+#scopes {
   display: flex;
   flex-wrap: wrap;
   gap: 0 clamp(12px, 1.7vw, 24px);
+}
+#filters {
   border-bottom: 1px solid var(--rule);
 }
-#filters button {
+#filters button,
+#scopes button {
   font-size: 14px;
   color: var(--muted);
   border: none;
@@ -555,19 +595,24 @@ nav .text:hover {
   padding: 0;
   border-radius: 0;
   gap: 6px;
-  min-height: 48px;
   margin-bottom: -1px;
 }
-#filters button[aria-pressed="true"] {
+#filters button {
+  min-height: 48px;
+}
+#filters button[aria-pressed="true"],
+#scopes button[aria-pressed="true"] {
   border-color: var(--ink);
   color: var(--ink);
   font-weight: 600;
 }
-#filters span {
+#filters span,
+#scopes span {
   color: var(--accent);
   font: 600 13px var(--mono);
 }
-#filters button:hover {
+#filters button:hover,
+#scopes button:enabled:hover {
   color: var(--red);
 }
 #results,
@@ -650,6 +695,13 @@ nav .text:hover {
   display: block;
   color: var(--accent);
 }
+#details .label [data-status] {
+  color: var(--accent);
+}
+#details .source-reason {
+  color: var(--muted);
+  font-size: 14px;
+}
 #details code {
   display: block;
   font-size: 15px;
@@ -713,6 +765,30 @@ nav .text:hover {
   #folder .bar {
     gap: 12px;
   }
+  #comparison {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  #site-status {
+    flex: 1;
+    font-size: 13px;
+  }
+  #scopes {
+    width: 100%;
+    border-bottom: 1px solid var(--rule);
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #scopes button,
+  #open-site {
+    min-height: 42px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  #open-site {
+    margin: 8px 0;
+    padding: 4px 8px;
+  }
   #results {
     flex: none;
     max-height: clamp(155px, 28dvh, 320px);
@@ -768,5 +844,11 @@ nav .text:hover {
   #filters {
     justify-content: space-between;
     gap: 0 7px;
+  }
+}
+@media (max-width: 345px) {
+  nav.folder-mode button {
+    font-size: 12px;
+    padding-inline: 4px;
   }
 }

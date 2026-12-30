@@ -5,14 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Review Markdown in your browser. Check links across a folder, fix broken heading links and assign open tasks with Scribe."
+      content="Review Markdown in your browser. Check links across a folder and compare Markdown with the HTML produced by MkDocs or mdBook."
     />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Scribe — Markdown review</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2050%2056%22%3E%0A%3Cpath%20fill=%22%23be3a1c%22%20d=%22M4%2049C9%2037%203%2018%2044%203l-3%2012-10%207%209-3c-2%205-4%208-8%2011l-12%204%208%201-15%207c6-12%2013-20%2022-28C21%2023%2013%2036%206%2052Z%22/%3E%0A%3C/svg%3E" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2050%2056%22%3E%0A%3Cpath%20fill=%22%23be3a1c%22%20d=%22M4%2049C9%2037%203%2018%2044%203l-3%2012-10%207%209-3c-2%205-4%208-8%2011l-12%204%208%201-15%207c6-12%2013-20%2022-28C21%2023%2013%2036%206%2052Z%22/%3E%0A%3C/svg%3E"
+    />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
@@ -42,6 +45,7 @@
       <nav aria-label="Folder controls" class="folder-mode" hidden>
         <button id="back" class="text">← Editor</button>
         <button id="folder-example" hidden>Try example</button>
+        <button id="build-example" hidden>Compare sample build</button>
         <input id="directory" type="file" webkitdirectory multiple hidden />
         <button id="open-folder" class="dark">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -86,6 +90,25 @@
       <button class="text" id="export" disabled>Export graph ↓ JSON</button>
     </footer>
     <main id="folder" class="folder-mode" aria-label="Folder review" hidden>
+      <div id="comparison" hidden>
+        <div id="scopes" role="group" aria-label="Review results" hidden>
+          <button data-scope="markdown">Markdown <span></span></button>
+          <button data-scope="changed">Changed <span></span></button>
+          <button data-scope="html">HTML issues <span></span></button>
+        </div>
+        <span id="site-status" role="status"></span>
+        <input
+          id="html-directory"
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+        />
+        <button id="open-site" aria-describedby="site-status">
+          Add HTML folder
+        </button>
+        <button id="remove-build" class="text" hidden>Remove build</button>
+      </div>
       <section class="paper" aria-label="Links by source file">
         <div class="bar">
           <strong id="folder-name"></strong>

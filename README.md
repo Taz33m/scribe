@@ -2,15 +2,36 @@
 
 A teammate renames **Rollout** to **Rollout plan** in `docs/launch.md`. The README still points to the old heading. Both files exist. The link is broken.
 
-Scribe checks Markdown links across a folder, shows the source line and suggests a destination when the match is clear. Use the same Rust engine in the browser or CI.
+Scribe checks Markdown links across a folder, shows the source line and suggests a destination when the match is clear. Add your MkDocs or mdBook output to see what changed during the build. The browser and CLI run the same Rust engine.
 
-**[Try the folder example ↗](https://taz33m.github.io/scribe/#folder)**　·　[Run locally](#run-locally)　·　[Benchmark](benchmarks/links.md)　·　[Review a single note](#review-a-single-note)
+**[Try the folder example ↗](https://taz33m.github.io/scribe/#folder)**　·　[Compare a build](https://taz33m.github.io/scribe/#build)　·　[Run locally](#run-locally)　·　[Benchmarks](#verification)　·　[Review a single note](#review-a-single-note)
 
 [![A broken README link points to a renamed section. Scribe suggests docs/launch.md#rollout-plan](assets/folder.png)](https://taz33m.github.io/scribe/#folder)
 
 Select **Broken** to inspect the stale heading and missing station map. Choose **Open folder** to review your own docs. You can copy a suggested link or download the complete JSON report. Folder review leaves your files untouched.
 
-The browser reads Markdown locally and indexes other filenames without loading their contents. It accepts up to 5,000 files, including up to 1,000 Markdown files of 1 MiB each and 16 MiB combined. The CLI handles larger trees and optional HTTP checks.
+## Check a built site
+
+In a [flat build of the MkDocs documentation](benchmarks/sites.md), **all 218 cross-file Markdown links worked**. Ten links on the homepage still broke. One was the Getting Started button. Its HTML pointed to `getting-started/` and the build produced `getting-started.html`.
+
+[![The source heading Fares exists, but its anchor is missing from the built page](assets/build.png)](https://taz33m.github.io/scribe/#build)
+
+[Open the sample build](https://taz33m.github.io/scribe/#build) and select **Changed**. The fares link broke during rendering. The refund link started working when an include supplied the missing heading. Under **HTML issues**, select the contact link to see a verified alternative.
+
+For your project, run your usual build. Choose **Open folder** for the Markdown sources, then **Add HTML folder** for the output. In a terminal, use the matching pair of folders.
+
+```sh
+scribe docs --site site --generator mkdocs
+scribe src --site book --generator mdbook
+```
+
+`--site` implies `--links`. Omit `--generator` to infer routes from the files, as the browser does. Scribe reads existing output. It never invokes a build, executes page scripts or requests URLs from HTML. Use a fresh build from the same revision.
+
+- **Markdown** retains the source verdict and records the matched HTML page and fragment under `links[].build`. Missing or ambiguous page mappings stay uncertain.
+- **HTML issues** covers the entire output tree, even when reviewing one source file. It checks links, image paths and immediate redirects. The JSON `site` section counts every occurrence and includes details for the first 200 failures or uncertainties. A broken link in either review fails CI.
+- **Browser limits** apply to each folder. Scribe indexes 5,000 filenames per folder and reads only the selected file types. It accepts up to 1,000 Markdown files (1 MiB each, 16 MiB total) and 1,000 HTML files (8 MiB each, 48 MiB total). Files stay in the browser. Use the CLI for larger projects.
+
+The output directory represents the site root. Scribe cannot infer deployment rewrites, JavaScript navigation or a custom hosting prefix. A clean build check covers the files you provided.
 
 ## Run locally
 
@@ -33,9 +54,9 @@ scribe README.md --links --root .
 
 A link review exits **1** if any result is broken and **2** for input or usage errors. Otherwise it exits **0**, even when some targets are uncertain or skipped. Inspect the counts before relying on a clean run. The JSON report includes one result per occurrence, its status and reason, and the destination path and line when available.
 
-**Local scope.** Scribe indexes `.md`, `.markdown` and `.mdx` as Markdown and checks image and asset paths. A single-file review defaults to the file’s parent directory. Hidden entries, symlinks, `node_modules`, `target` and `vendor` are excluded. References leaving the selected root are skipped. Fragment checks support heading IDs, duplicate suffixes, percent encoding and explicit anchors. Unambiguous directory indexes, extensionless paths and generated `.html` routes can resolve to Markdown sources. Scribe does not evaluate JSX, process raw HTML links or build a website.
+**Local scope.** Scribe indexes `.md`, `.markdown` and `.mdx` as Markdown and checks image and asset paths. A single-file review defaults to the file’s parent directory. Hidden entries, symlinks, `node_modules`, `target` and `vendor` are excluded. References leaving the selected root are skipped. Fragment checks support heading IDs, duplicate suffixes, percent encoding and explicit anchors. Unambiguous directory indexes, extensionless paths and generated `.html` routes can resolve to Markdown sources. Source review skips JSX and raw HTML links. Use `--site` to check links in rendered HTML.
 
-**Web scope.** Only the native `--external` option sends requests. Use it on documents whose URL paths you are comfortable sharing with the destination hosts. It skips credentials, query strings, nonstandard ports and private addresses. Redirects are rechecked. The default budget is 25 distinct starting URLs, eight requests per host and 60 seconds per run. Repeated URLs that differ only by fragment share a check.
+**Web scope.** Only the native `--external` option sends requests, using URLs from Markdown. Use it on documents whose URL paths you are comfortable sharing with the destination hosts. It skips credentials, query strings, nonstandard ports and private addresses. Redirects are rechecked. The default budget is 25 distinct starting URLs, eight requests per host and 60 seconds per run. Repeated URLs that differ only by fragment share a check.
 
 A 2xx response confirms reachability. Scribe retries HEAD responses of 404, 405, 410 and 501 with a ranged GET. A final 404 or 410 is broken. Access restrictions, rate limits, timeouts and server failures are uncertain. The checker does not verify external page content or fragment IDs.
 
@@ -111,6 +132,8 @@ The [JSON example](graph.json) includes source positions, diagnostics and indexe
 - The parser works in memory and limits nesting to 128 levels. The browser lists the first 100 findings and exports all of them to JSON.
 
 ## Verification
+
+The [build benchmark](benchmarks/sites.md) checks four documentation projects and two URL layouts. Scribe and independent parsers agreed on **439 cross-file Markdown links** and **5,621 local HTML checks** across the four primary builds. Removing a rendered heading from each build broke six source links and 13 HTML links. Scribe caught all of them.
 
 The [documentation benchmark](benchmarks/links.md) covers **790 files** in the Rust Book, MkDocs, TypeScript Compiler Notes and Swift Evolution. Scribe matched all 616 labeled relative Markdown references, including 14 absent paths and 12 build-dependent anchors. It also caught all 46 links affected by controlled deletions and heading renames.
 

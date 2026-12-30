@@ -12,7 +12,7 @@ impl Link {
 
 /// Normalize once, using URL (not host filesystem) separators. Never join a
 /// destination onto a real path. This also makes results platform-independent.
-fn normalize(source: &str, path: &str) -> Result<String, &'static str> {
+pub(super) fn normalize(source: &str, path: &str) -> Result<String, &'static str> {
     if path.is_empty() {
         return Ok(source.into());
     }
@@ -118,6 +118,7 @@ pub(super) fn resolve(
         target_line: None,
         suggestion: None,
         http_status: None,
+        build: None,
     };
     if url.starts_with("//") {
         link.kind = Kind::Other;

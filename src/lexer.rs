@@ -387,6 +387,21 @@ fn mask_blocks(input: &str) -> (Cow<'_, str>, HashMap<usize, Block<'_>>) {
         if literals.peek().is_some_and(|span| span.contains(&marker)) {
             continue;
         }
+        // An indented MkDocs admonition ends at the next dedent, without
+        // Scribe's closing delimiter. It must not hide the rest of the file.
+        // Keep explicitly closed custom records and all reserved record kinds.
+        if !matches!(kind, "todo" | "decision" | "constraint" | "assumption") {
+            let rest = &input[start + line.len()..];
+            let mut body = rest.lines().filter(|s| !s.trim().is_empty()).peekable();
+            let indented = |s: &&str| s.starts_with("    ") || s.starts_with('\t');
+            if body.peek().is_some_and(indented)
+                && body
+                    .find(|s| !indented(s))
+                    .is_none_or(|s| s.trim() != "!!!")
+            {
+                continue;
+            }
+        }
         let close = lines.find(|(_, line)| line.trim() == "!!!");
         let (body_end, end) = close.map_or((input.len(), input.len()), |(offset, line)| {
             (offset, offset + line.len())

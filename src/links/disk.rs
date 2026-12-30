@@ -1,9 +1,17 @@
 //! Native project discovery and optional HTTP checks. No destination strings
 //! enter the file walker. Ignore symbolic links, devices and generated trees.
-use super::{excluded, markdown, review, File, Kind, Project, Report, Status};
+use super::{excluded, markdown, review_project, File, Kind, Project, Report, Status};
 use std::{fs, io, path::Path};
 
 pub fn scan(input: &Path, root: Option<&Path>) -> Result<Report, Box<dyn std::error::Error>> {
+    scan_with_site(input, root, None)
+}
+
+pub fn scan_with_site(
+    input: &Path,
+    root: Option<&Path>,
+    site: Option<(&Path, super::site::Generator)>,
+) -> Result<Report, Box<dyn std::error::Error>> {
     if input.is_symlink() {
         return Err("Choose a regular Markdown file or directory".into());
     }
@@ -25,14 +33,45 @@ pub fn scan(input: &Path, root: Option<&Path>) -> Result<Report, Box<dyn std::er
         }
         (root, Some(source))
     };
+    let site = site
+        .map(|(path, gen)| -> io::Result<_> {
+            if path.is_symlink() || !path.is_dir() {
+                return Err(io::Error::other(
+                    "Choose a build directory containing HTML pages",
+                ));
+            }
+            let path = path.canonicalize()?;
+            if root.starts_with(&path) {
+                return Err(io::Error::other(
+                    "The build folder must be separate from the source tree or nested inside it",
+                ));
+            }
+            Ok((path, gen))
+        })
+        .transpose()?;
+    let files = collect(&root, site.as_ref().map(|(p, _)| p.as_path()), markdown)?;
+    let build = site
+        .map(|(path, generator)| -> io::Result<_> {
+            Ok(super::site::Build {
+                generator,
+                files: collect(&path, None, super::site::html)?,
+            })
+        })
+        .transpose()?;
+    Ok(review_project(Project { files }, source.as_deref(), build)?)
+}
+
+fn collect(root: &Path, skip: Option<&Path>, read: fn(&str) -> bool) -> io::Result<Vec<File>> {
     let mut files = vec![];
-    let mut pending = vec![root.clone()];
+    let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
-        for entry in
-            fs::read_dir(&directory).map_err(|e| format!("{}: {e}", directory.display()))?
+        for entry in fs::read_dir(&directory)
+            .map_err(|e| io::Error::other(format!("{}: {e}", directory.display())))?
         {
             let entry = entry?;
-            if excluded(&entry.file_name().to_string_lossy()) {
+            if Some(entry.path().as_path()) == skip
+                || excluded(&entry.file_name().to_string_lossy())
+            {
                 continue;
             }
             let kind = entry.file_type()?;
@@ -43,16 +82,19 @@ pub fn scan(input: &Path, root: Option<&Path>) -> Result<Report, Box<dyn std::er
             if !kind.is_file() {
                 continue;
             }
-            let path = relative(&root, &entry.path())?;
-            let text = if markdown(&path) {
-                Some(fs::read_to_string(entry.path()).map_err(|e| format!("{path}: {e}"))?)
+            let path = relative(root, &entry.path())?;
+            let text = if read(&path) {
+                Some(
+                    fs::read_to_string(entry.path())
+                        .map_err(|e| io::Error::other(format!("{path}: {e}")))?,
+                )
             } else {
                 None
             };
             files.push(File { path, text });
         }
     }
-    Ok(review(Project { files }, source.as_deref())?)
+    Ok(files)
 }
 
 fn relative(root: &Path, file: &Path) -> io::Result<String> {

@@ -55,4 +55,4 @@ npm ci --ignore-scripts
 python3 -m http.server 4893 -b 127.0.0.1 -d web
 ```
 
-Open [the local editor](http://127.0.0.1:4893/) or run `node scripts/browser.mjs` from another terminal. The parity check compares native and WebAssembly JSON for the nine READMEs and five short cases. The browser check exercises fixes, navigation, imports, exports and page requests after load at 1280, 390 and 320 pixels.
+Open [the local editor](http://127.0.0.1:4893/) or run `node scripts/browser.mjs`, `node scripts/folder-browser.mjs` and `node scripts/site-browser.mjs` from another terminal. The parity check compares native and WebAssembly JSON for the nine READMEs and five short cases. The browser check exercises fixes, navigation, imports, exports and page requests after load at 1280, 390 and 320 pixels.

@@ -4,6 +4,7 @@
 pub mod disk;
 mod index;
 mod resolve;
+pub mod site;
 
 use index::Document;
 use serde::{Deserialize, Serialize};
@@ -29,7 +30,7 @@ pub enum Kind {
     Other,
 }
 
-#[derive(Serialize, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Serialize, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     Ok,
@@ -55,12 +56,16 @@ pub struct Link {
     pub suggestion: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_status: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build: Option<site::Evidence>,
 }
 
 #[derive(Serialize, Debug)]
 pub struct Report {
     pub documents: usize,
     pub links: Vec<Link>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<site::Summary>,
 }
 
 impl Report {
@@ -95,6 +100,14 @@ pub fn excluded(name: &str) -> bool {
 }
 
 pub fn review(project: Project, source: Option<&str>) -> Result<Report, String> {
+    review_project(project, source, None)
+}
+
+pub fn review_project(
+    project: Project,
+    source: Option<&str>,
+    site: Option<site::Build>,
+) -> Result<Report, String> {
     let mut files = Index::new();
     for file in project.files {
         if file.path.contains(['\\', '\0'])
@@ -122,6 +135,7 @@ pub fn review(project: Project, source: Option<&str>) -> Result<Report, String> 
     let mut report = Report {
         documents: 0,
         links: vec![],
+        site: None,
     };
     for (path, doc) in &files {
         let Some(doc) = doc else { continue };
@@ -137,6 +151,9 @@ pub fn review(project: Project, source: Option<&str>) -> Result<Report, String> 
     }
     if report.documents == 0 {
         return Err("No Markdown documents found".into());
+    }
+    if let Some(build) = site {
+        report.site = Some(site::compare(&files, &mut report.links, build)?);
     }
     Ok(report)
 }

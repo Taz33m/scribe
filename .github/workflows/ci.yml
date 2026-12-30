@@ -29,15 +29,18 @@ jobs:
           target/release/scribe README.md --links --root .
       - name: Compare the pinned READMEs with independent source locations
         run: python3 benchmarks/check.py target/release/scribe
-      - name: Install the independent Markdown parser
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: { python-version: '3.12' }
+      - name: Install the independent parser and MkDocs fixtures
         run: |
           python3 -m venv "$RUNNER_TEMP/oracle"
-          "$RUNNER_TEMP/oracle/bin/python" -m pip install markdown-it-py==4.0.0
+          "$RUNNER_TEMP/oracle/bin/python" -m pip install --only-binary=:all: -r benchmarks/mkdocs-requirements.txt
       - name: Build browser engine and compare it with the CLI
         run: |
           scripts/build-web.sh
           node scripts/parity.mjs target/release/scribe target/corpus/*.md
           node --check web/app.js
+          node --check web/folder.js
           node --check web/worker.js
       - name: Exercise the editor at desktop and phone widths
         run: |
@@ -46,7 +49,19 @@ jobs:
           trap 'kill $!' EXIT
           node scripts/browser.mjs
           node scripts/folder-browser.mjs
+          node scripts/site-browser.mjs
           "$RUNNER_TEMP/oracle/bin/python" benchmarks/links.py target/release/scribe --browser
+      - name: Check MkDocs and mdBook against rendered pages and controlled changes
+        run: |
+          curl -fsSL --retry 3 https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz -o /tmp/mdbook.tar.gz
+          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mdbook"
+          tar -xzf /tmp/mdbook.tar.gz -C "$RUNNER_TEMP/mdbook"
+          export PATH="$RUNNER_TEMP/mdbook:$PATH"
+          python="$RUNNER_TEMP/oracle/bin/python"
+          "$python" -B benchmarks/build_mdbook.py
+          "$python" -B benchmarks/build_mkdocs.py
+          "$python" -B benchmarks/sites.py target/release/scribe
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: web }

@@ -111,8 +111,13 @@ pub mod links;
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn review_links(input: &str) -> Result<String, String> {
-    let project = serde_json::from_str(input).map_err(|e| e.to_string())?;
-    let mut report = links::review(project, None)?;
+    #[derive(serde::Deserialize)]
+    struct Review {
+        files: Vec<links::File>,
+        site: Option<links::site::Build>,
+    }
+    let Review { files, site } = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let mut report = links::review_project(links::Project { files }, None, site)?;
     report.redact_external();
     serde_json::to_string(&report).map_err(|e| e.to_string())
 }

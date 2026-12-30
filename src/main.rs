@@ -55,6 +55,14 @@ struct Cli {
     /// Project boundary for reviewing links from one Markdown file
     #[arg(long)]
     root: Option<std::path::PathBuf>,
+
+    /// Compare Markdown destinations with built HTML and check emitted links
+    #[arg(long, value_name = "DIR")]
+    site: Option<std::path::PathBuf>,
+
+    /// Page routing rules for --site (default auto)
+    #[arg(long, requires = "site", value_enum)]
+    generator: Option<scribe::links::site::Generator>,
 }
 
 fn show_links(report: &Report, verbose: bool) {
@@ -66,7 +74,11 @@ fn show_links(report: &Report, verbose: bool) {
             Status::Uncertain => uncertain += 1,
             Status::Skipped => skipped += 1,
         }
-        if verbose || matches!(link.status, Status::Broken | Status::Uncertain) {
+        let change = link
+            .build
+            .as_ref()
+            .is_some_and(|build| build.source_status != link.status);
+        if change || verbose || matches!(link.status, Status::Broken | Status::Uncertain) {
             let code = link
                 .http_status
                 .map(|s| format!(" (HTTP {s})"))
@@ -80,9 +92,49 @@ fn show_links(report: &Report, verbose: bool) {
                 link.reason,
                 link.url
             );
+            if let Some(build) = &link.build {
+                let page = build.page.as_deref().unwrap_or("unmapped");
+                let anchor = build
+                    .anchor
+                    .as_ref()
+                    .map(|s| format!("#{s}"))
+                    .unwrap_or_default();
+                eprintln!(
+                    "  Markdown {:?} · HTML {:?}",
+                    build.source_status,
+                    format!("{page}{anchor}")
+                );
+            }
             if let Some(suggestion) = &link.suggestion {
                 eprintln!("  Try {suggestion:?}");
             }
+        }
+    }
+    if let Some(site) = &report.site {
+        for item in &site.findings {
+            eprintln!(
+                "HTML {}:{}: {:?}: {} — {:?}",
+                item.source.escape_debug(),
+                item.line,
+                item.status,
+                item.reason,
+                item.url
+            );
+            if let Some(suggestion) = &item.suggestion {
+                eprintln!("  Try {suggestion:?}");
+            }
+        }
+        eprintln!(
+            "{} HTML pages · {} verified · {} broken · {} uncertain · {} skipped",
+            site.pages,
+            site.checked - site.broken,
+            site.broken,
+            site.uncertain,
+            site.skipped
+        );
+        let omitted = site.broken + site.uncertain - site.findings.len();
+        if omitted > 0 {
+            eprintln!("{omitted} additional HTML findings omitted");
         }
     }
     let suffix = if report.documents == 1 { "" } else { "s" };
@@ -96,12 +148,17 @@ fn check_links(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     {
         return Err("--links supports text diagnostics or -f json".into());
     }
-    let mut report = disk::scan(Path::new(&cli.input), cli.root.as_deref())?;
+    let site = cli
+        .site
+        .as_deref()
+        .map(|path| (path, cli.generator.unwrap_or_default()));
+    let mut report = disk::scan_with_site(Path::new(&cli.input), cli.root.as_deref(), site)?;
     if cli.external {
         report.check_external(cli.limit.unwrap_or(25));
     }
     report.redact_external();
-    let failed = report.links.iter().any(|l| l.status == Status::Broken);
+    let failed = report.site.as_ref().is_some_and(|s| s.broken > 0)
+        || report.links.iter().any(|l| l.status == Status::Broken);
     if cli.format.is_none() && cli.output.is_none() || cli.diagnostics || cli.check {
         show_links(&report, cli.diagnostics);
     }
@@ -121,11 +178,11 @@ fn check_links(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
 }
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
-    if cli.links || cli.external {
+    if cli.links || cli.external || cli.site.is_some() {
         return check_links(cli);
     }
     if cli.root.is_some() {
-        return Err("--root requires --links or --external".into());
+        return Err("--root requires --links, --site or --external".into());
     }
     let mut input = String::new();
     if cli.input == "-" {
