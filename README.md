@@ -10,7 +10,7 @@ Scribe checks Markdown links across a folder, shows the source line and suggests
 
 Select **Broken** to inspect the stale heading and missing station map. Choose **Open folder** to review your own docs. You can copy a suggested link or download the complete JSON report. Folder review leaves your files untouched.
 
-The browser reads Markdown locally and indexes other filenames without loading their contents. It accepts up to 5,000 files, including up to 500 Markdown files of 1 MiB each and 8 MiB combined. The CLI handles larger trees and optional HTTP checks.
+The browser reads Markdown locally and indexes other filenames without loading their contents. It accepts up to 5,000 files, including up to 1,000 Markdown files of 1 MiB each and 16 MiB combined. The CLI handles larger trees and optional HTTP checks.
 
 ## Run locally
 

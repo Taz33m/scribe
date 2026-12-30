@@ -65,9 +65,9 @@ async function readFolder(selection) {
     bytes += file.size;
     docs.push({ file, entry });
     if (file.size > 1024 * 1024) throw Error(path + " exceeds 1 MiB.");
-    if (docs.length > 500 || bytes > 8 * 1024 * 1024)
+    if (docs.length > 1000 || bytes > 16 * 1024 * 1024)
       throw Error(
-        "Choose up to 500 Markdown documents totaling 8 MiB or less.",
+        "Choose up to 1,000 Markdown documents totaling 16 MiB or less.",
       );
   }
   if (!docs.length)

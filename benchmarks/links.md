@@ -35,6 +35,12 @@ The [manifest](links-corpus.json) pins each Git revision and the digest of the s
 
 The score excludes same-file links, images, HTML links, site routes, paths outside the selected tree and paths ending in `.html` or `.md/`. Scribe attempts more cases than the benchmark scores. For example, it maps local Rust Book `.html` routes back to Markdown sources and skips 33 references outside the selected book tree. A verified source does not guarantee the published route works.
 
+## Browser parity
+
+The initial folder picker stopped at 500 documents or 8 MiB. Swift Evolution alone contains 628 Markdown files totaling about 10.5 MiB. With limits of 1,000 documents and 16 MiB, the browser can load all four projects individually. Its exported reports agreed with the CLI on 10,403 occurrences including images, external destinations and same-page links. This measures agreement between builds of the same engine. The independently scored set remains 616 links.
+
+To repeat this comparison, [serve the browser build locally](README.md#browser-checks) and append `--browser` to the benchmark command. The test opens each original project through the folder picker and compares the downloaded JSON with the native report. It also checks for network requests after loading the example.
+
 ## Live HTTP sample
 
 The 2026-12-30 UTC check used two small batches from those same revisions. The first used six HTTPS destinations per project, spread across hosts. The second targeted ten historical Swift references to Rust, Apple, Swift and GitHub pages. Each batch had its own request budget.

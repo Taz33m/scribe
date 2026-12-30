@@ -130,11 +130,14 @@ def oracle(root):
     return links, headings
 
 
-def check(binary, root, row, links, headings, changed=False):
+def check(binary, root, row, links, headings, changed=False, browser=False):
     proc = subprocess.run([binary, root, "--links", "-f", "json"],
                           stdout=subprocess.PIPE, timeout=45)
     if proc.returncode not in (0, 1):
         raise RuntimeError(f"CLI failed with exit {proc.returncode}")
+    if browser and not changed:
+        script = Path(__file__).resolve().parents[1] / "scripts" / "folder-corpus.mjs"
+        subprocess.run(["node", script, root], input=proc.stdout, check=True, timeout=60)
     report = json.loads(proc.stdout)
     actual = {}
     errors = []
@@ -202,6 +205,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--cache", type=Path, default=Path("target/link-corpus"))
+    parser.add_argument("--browser", action="store_true",
+                        help="Also compare exported reports with the local editor on port 4893")
     args = parser.parse_args()
     if version("markdown-it-py") != "4.0.0":
         parser.error("Install markdown-it-py==4.0.0 in a virtual environment")
@@ -218,7 +223,7 @@ def main():
             for changed, totals in [(False, originals), (True, mutations)]:
                 if changed:
                     mutate(root, row, headings)
-                count, tally = check(args.binary.resolve(), root, row, links, headings, changed)
+                count, tally = check(args.binary.resolve(), root, row, links, headings, changed, args.browser)
                 failures += count
                 totals.update(tally)
     print(f"{documents} documents, {sum(originals.values())} cross-file links {dict(originals)}")

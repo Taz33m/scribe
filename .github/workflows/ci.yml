@@ -29,11 +29,10 @@ jobs:
           target/release/scribe README.md --links --root .
       - name: Compare the pinned READMEs with independent source locations
         run: python3 benchmarks/check.py target/release/scribe
-      - name: Check real documentation trees and controlled regressions
+      - name: Install the independent Markdown parser
         run: |
           python3 -m venv "$RUNNER_TEMP/oracle"
           "$RUNNER_TEMP/oracle/bin/python" -m pip install markdown-it-py==4.0.0
-          "$RUNNER_TEMP/oracle/bin/python" benchmarks/links.py target/release/scribe
       - name: Build browser engine and compare it with the CLI
         run: |
           scripts/build-web.sh
@@ -47,6 +46,7 @@ jobs:
           trap 'kill $!' EXIT
           node scripts/browser.mjs
           node scripts/folder-browser.mjs
+          "$RUNNER_TEMP/oracle/bin/python" benchmarks/links.py target/release/scribe --browser
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: web }
