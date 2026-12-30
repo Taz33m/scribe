@@ -1,0 +1,40 @@
+{
+  "mixed": [
+    {"corpus": "TypeScript-Compiler-Notes", "source": "README.md", "line": 91, "url": "https://github.com/microsoft/TypeScript/pull/18654", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "TypeScript-Compiler-Notes", "source": "README.md", "line": 69, "url": "https://basarat.gitbook.io/typescript/overview", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "TypeScript-Compiler-Notes", "source": "README.md", "line": 107, "url": "https://opensource.microsoft.com/codeofconduct/faq/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "TypeScript-Compiler-Notes", "source": "SECURITY.md", "line": 39, "url": "https://www.microsoft.com/en-us/msrc/cvd", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "TypeScript-Compiler-Notes", "source": "GLOSSARY.md", "line": 46, "url": "https://developer.mozilla.org/en-US/docs/Glossary/Expando", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "TypeScript-Compiler-Notes", "source": "intro/README.md", "line": 114, "url": "https://www.typescriptlang.org/play/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "appendix-06-translation.md", "line": 18, "url": "https://github.com/paytchoo/book-pl", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "ch14-02-publishing-to-crates-io.md", "line": 379, "url": "https://doc.rust-lang.org/cargo/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "ch07-03-paths-for-referring-to-an-item-in-the-module-tree.md", "line": 177, "url": "https://rust-lang.github.io/api-guidelines/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "appendix-07-nightly-rust.md", "line": 189, "url": "https://www.rust-lang.org/governance", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "ch20-05-macros.md", "line": 412, "url": "https://docs.rs/quote", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "book", "source": "ch01-01-installation.md", "line": 8, "url": "https://forge.rust-lang.org/infra/other-installation-methods.html", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "about/release-notes.md", "line": 916, "url": "https://github.com/mkdocs/mkdocs/compare/1.2.3...1.3.0", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "user-guide/writing-your-docs.md", "line": 176, "url": "https://python-markdown.github.io/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "about/release-notes.md", "line": 1054, "url": "https://pypi.org/project/livereload/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "user-guide/deploying-your-docs.md", "line": 130, "url": "https://en.wikipedia.org/wiki/Secure_copy", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "user-guide/deploying-your-docs.md", "line": 80, "url": "https://help.github.com/articles/adding-or-removing-a-custom-domain-for-your-github-pages-site", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "mkdocs", "source": "user-guide/configuration.md", "line": 1132, "url": "https://facelessuser.github.io/pymdown-extensions/extensions/snippets/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "visions/webassembly.md", "line": 156, "url": "https://github.com/WebAssembly/wasi-threads", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0121-remove-optional-comparison-operators.md", "line": 12, "url": "https://developer.apple.com/reference/swift/comparable", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0092-typealiases-in-protocols.md", "line": 8, "url": "https://bugs.swift.org/browse/SR-1539", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0302-concurrent-value-and-concurrent-closures.md", "line": 77, "url": "https://en.wikipedia.org/wiki/Value_semantics", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "README.md", "line": 35, "url": "https://www.swift.org/blog/swift-3.0-release-process/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0451-escaped-identifiers.md", "line": 129, "url": "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/summaryofthegrammar/", "status": "ok", "http_status": 200, "reason": "Reachable"}
+  ],
+  "older": [
+    {"corpus": "swift-evolution", "source": "proposals/0202-random-unification.md", "line": 361, "url": "https://doc.rust-lang.org/rand/src/rand/os.rs.html", "status": "uncertain", "http_status": 400, "reason": "Unexpected HTTP response"},
+    {"corpus": "swift-evolution", "source": "proposals/0005-objective-c-name-translation.md", "line": 36, "url": "https://developer.apple.com/library/mac/documentation/Cocoa/Conceptual/CodingGuidelines/CodingGuidelines.html", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0005-objective-c-name-translation.md", "line": 128, "url": "https://developer.apple.com/library/mac/documentation/Cocoa/Conceptual/CodingGuidelines/Articles/NamingIvarsAndTypes.html", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0012-add-noescape-to-public-library-api.md", "line": 27, "url": "https://developer.apple.com/library/ios/documentation/Swift/Conceptual/Swift_Programming_Language/Closures.html", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0258-property-wrappers.md", "line": 1406, "url": "https://swift.org/blog/swift-5-exclusivity/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0336-distributed-actor-isolation.md", "line": 1615, "url": "https://swift.org/blog/distributed-actors/", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "releases/swift-2_2.md", "line": 3, "url": "https://swift.org/blog/swift-2-2-released/", "status": "broken", "http_status": 404, "reason": "Page not found"},
+    {"corpus": "swift-evolution", "source": "proposals/0069-swift-mutability-for-foundation.md", "line": 531, "url": "https://github.com/apple/swift/blob/master/docs/LibraryEvolution.rst", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0089-rename-string-reflection-init.md", "line": 76, "url": "https://github.com/apple/swift/blob/master/docs/GenericsManifesto.md", "status": "ok", "http_status": 200, "reason": "Reachable"},
+    {"corpus": "swift-evolution", "source": "proposals/0148-generic-subscripts.md", "line": 41, "url": "https://github.com/apple/swift/blob/master/docs/StringManifesto.md", "status": "skipped", "http_status": null, "reason": "Host request limit reached"}
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "repo": "rust-lang/book",
+    "rev": "0dc9b6b273e51160f839868c1b8287a4e4221cec",
+    "subtree": "src/",
+    "sha256": "832194aa29eb32beab41abadddbc6c0853fe8a7882f24ad04de2dc6d667d742d",
+    "remove": "ch08-00-common-collections.md",
+    "rename": ["ch17-02-concurrency-with-async.md", "sending-data-between-two-tasks-using-message-passing"]
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "rev": "2862536793b3c67d9d83c33e0dd6d50a791928f8",
+    "subtree": "docs/",
+    "sha256": "722d251eb5ad7ec8164db7a990e6e576d8b8e04af87014c0691892cafeca09af",
+    "generated": ["about/contributing.md", "user-guide/cli.md"],
+    "inline_ids": {
+      "user-guide/choosing-your-theme.md#mkdocs-locale": 122,
+      "user-guide/choosing-your-theme.md#readthedocs-locale": 199
+    },
+    "remove": "dev-guide/themes.md",
+    "rename": ["user-guide/configuration.md", "theme"]
+  },
+  {
+    "repo": "microsoft/TypeScript-Compiler-Notes",
+    "rev": "31425672133e15f4e61f52a0f541d060f239e915",
+    "subtree": "",
+    "sha256": "c4344fb42e271936445a4d6e6d75581ffedc4eb389c0ea7dd9316545f15d0b5f",
+    "remove": "codebase/src/compiler/parser.md"
+  },
+  {
+    "repo": "swiftlang/swift-evolution",
+    "rev": "d0aae69cad105358714847c79c2d4be5f16019fb",
+    "subtree": "",
+    "sha256": "a56441b27600aa25fd91b00f91677f7df53b38709c6b58855b1e1ca6c56f9356",
+    "remove": "proposals/0005-objective-c-name-translation.md",
+    "rename": ["proposals/0289-result-builders.md", "availability"]
+  }
+]

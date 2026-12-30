@@ -1,10 +1,13 @@
-const $ = (selector) => document.querySelector(selector);
+import { $, element, download } from "./ui.js";
+import { setupFolder } from "./folder.js";
+
 const editor = $("textarea"),
   mirror = $("#mirror"),
   panel = $("#panel");
 const status = $("#status"),
   tabs = document.querySelectorAll("[data-view]");
 const worker = new Worker("./worker.js", { type: "module" });
+setupFolder(worker);
 const maxBytes = 256 * 1024;
 let revision = 0,
   timer,
@@ -14,13 +17,6 @@ let revision = 0,
   graph,
   view = "review";
 let lines, offsets, sections, records, issues;
-
-function element(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
-}
 
 function jump(line) {
   editor.focus();
@@ -306,16 +302,12 @@ $("#file").onchange = async (event) => {
 };
 $("#reset").onclick = () => replace(sample, "night-train.md");
 
-function download(extension, body, type) {
-  const a = element("a");
-  a.href = URL.createObjectURL(new Blob([body], { type }));
-  a.download =
-    $("#filename").textContent.replace(/\.(md|markdown|txt)$/i, "") + extension;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+function save(extension, body, type) {
+  const stem = $("#filename").textContent.replace(/\.(md|markdown|txt)$/i, "");
+  download(stem + extension, body, type);
 }
-$("#save").onclick = () => download(".md", editor.value, "text/markdown");
-$("#export").onclick = () => download(".json", json, "application/json");
+$("#save").onclick = () => save(".md", editor.value, "text/markdown");
+$("#export").onclick = () => save(".json", json, "application/json");
 
 try {
   const response = await fetch("./pkg/example.md");

@@ -1,7 +1,15 @@
-import { readFileSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+} from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { strict as assert } from "node:assert";
-import { initSync, analyze } from "../web/pkg/scribe.js";
+import { initSync, analyze, review_links } from "../web/pkg/scribe.js";
 
 initSync({
   module: readFileSync(new URL("../web/pkg/scribe_bg.wasm", import.meta.url)),
@@ -27,3 +35,32 @@ for (const input of samples) {
 console.log(
   `Native and WebAssembly output identical for ${samples.length} documents`,
 );
+
+// Exercise the same offline manifest in both frontends, including redaction.
+const files = [
+  {
+    path: "README.md",
+    text: "[intro](docs/start.md#café) [q](https://example.org/?private)",
+  },
+  {
+    path: "docs/start.md",
+    text: "# Café\n\n[back](../README.md) ![pic](img.png)",
+  },
+  { path: "docs/img.png" },
+];
+const root = mkdtempSync(join(tmpdir(), "scribe-parity-"));
+try {
+  mkdirSync(join(root, "docs"));
+  for (const file of files)
+    writeFileSync(join(root, file.path), file.text ?? "");
+  const cli = execFileSync(process.argv[2], [root, "--links", "-f", "json"], {
+    encoding: "utf8",
+  });
+  assert.deepStrictEqual(
+    JSON.parse(review_links(JSON.stringify({ files }))),
+    JSON.parse(cli),
+  );
+  console.log("Native and WebAssembly folder reports match");
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
