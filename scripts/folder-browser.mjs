@@ -11,33 +11,35 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 
 const url = process.argv[2] || "http://127.0.0.1:4893/";
-const browser = await chromium.launch({ channel: "chrome" });
-const root = mkdtempSync(join(tmpdir(), "scribe-links-"));
-try {
-  const folder = join(root, "guides");
-  mkdirSync(join(folder, "docs"), { recursive: true });
-  writeFileSync(
-    join(folder, "README.md"),
-    "# Guide\r\n\r\n[Read](docs/guide.markdown#details) <img src=x onerror=alert()>\r\n" +
-      "![Logo](logo.png) [Help](https://example.com/private) [Bad](missing.md)\r\n",
-  );
-  writeFileSync(
-    join(folder, "docs/guide.markdown"),
-    "# Guide\n\n## Details\n\n[Next](step.mdx#go)",
-  );
-  writeFileSync(
-    join(folder, "docs/step.mdx"),
-    "# Go\n\n[Detail](../logo.png#detail)",
-  );
-  const invalid = Buffer.from([255]);
-  writeFileSync(join(folder, "logo.png"), invalid);
-  writeFileSync(join(folder, ".hidden.md"), invalid);
-  for (const name of [".git", "node_modules", "target", "vendor"]) {
-    mkdirSync(join(folder, name));
-    writeFileSync(join(folder, name, "exclude.md"), invalid);
-  }
+// Keep each directory selection isolated. Reopening the same path in a
+// second Chrome context can leave the file chooser waiting for its input event.
+for (const width of [1280, 390, 320]) {
+  const browser = await chromium.launch({ channel: "chrome" });
+  const root = mkdtempSync(join(tmpdir(), "scribe-links-"));
+  try {
+    const folder = join(root, "guides");
+    mkdirSync(join(folder, "docs"), { recursive: true });
+    writeFileSync(
+      join(folder, "README.md"),
+      "# Guide\r\n\r\n[Read](docs/guide.markdown#details) <img src=x onerror=alert()>\r\n" +
+        "![Logo](logo.png) [Help](https://example.com/private) [Bad](missing.md)\r\n",
+    );
+    writeFileSync(
+      join(folder, "docs/guide.markdown"),
+      "# Guide\n\n## Details\n\n[Next](step.mdx#go)",
+    );
+    writeFileSync(
+      join(folder, "docs/step.mdx"),
+      "# Go\n\n[Detail](../logo.png#detail)",
+    );
+    const invalid = Buffer.from([255]);
+    writeFileSync(join(folder, "logo.png"), invalid);
+    writeFileSync(join(folder, ".hidden.md"), invalid);
+    for (const name of [".git", "node_modules", "target", "vendor"]) {
+      mkdirSync(join(folder, name));
+      writeFileSync(join(folder, name, "exclude.md"), invalid);
+    }
 
-  for (const width of [1280, 390, 320]) {
     const page = await browser.newPage({
       viewport: { width, height: width === 1280 ? 800 : 844 },
     });
@@ -175,8 +177,8 @@ try {
     assert.deepEqual(requests, []);
     console.log(width, "folder review passed, no new requests after load");
     await page.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    await browser.close();
   }
-} finally {
-  rmSync(root, { recursive: true, force: true });
-  await browser.close();
 }
