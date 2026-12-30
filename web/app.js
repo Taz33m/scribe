@@ -25,14 +25,17 @@ function appearance(value) {
   light = value;
   paper.classList.toggle("light", light);
   const toggle = $("#theme");
-  toggle.replaceChildren(icon(light ? "moon" : "sun"));
+  toggle.replaceChildren(
+    icon(light ? "moon" : "sun"),
+    element("span", light ? "Dark editor" : "Light editor"),
+  );
   toggle.title = light ? "Use dark editor" : "Use light editor";
   toggle.setAttribute("aria-label", toggle.title);
 }
 try {
-  appearance(localStorage.getItem("scribe-editor") === "light");
+  appearance(localStorage.getItem("scribe-editor") !== "dark");
 } catch {
-  appearance(false);
+  appearance(true);
 }
 $("#theme").onclick = () => {
   appearance(!light);
@@ -159,7 +162,10 @@ function paint() {
       }
     }
     row.classList.toggle("heading", titles.has(i + 1));
-    row.classList.toggle("directive", blocks.has(i + 1));
+    row.classList.toggle(
+      "directive",
+      blocks.has(i + 1) || text.trim() === "!!!",
+    );
     fragment.append(row);
   });
   mirror.replaceChildren(fragment);
@@ -211,7 +217,43 @@ function update() {
   status.textContent = "Checking…";
   timer = setTimeout(() => worker.postMessage({ source, revision }), 100);
 }
-editor.addEventListener("input", update);
+// Inverse edits are valid only until the next direct edit or file change.
+const repairs = [];
+const receipt = $(".receipt");
+function resetRepairs() {
+  repairs.length = 0;
+  receipt.hidden = true;
+}
+editor.addEventListener("input", () => {
+  resetRepairs();
+  update();
+});
+function replaceRange(start, length, replacement, description) {
+  repairs.push({
+    start,
+    before: editor.value.slice(start, start + length),
+    after: replacement,
+    description,
+  });
+  if (repairs.length > 30) repairs.shift();
+  editor.setRangeText(replacement, start, start + length, "end");
+  receipt.hidden = false;
+  $("#change").textContent = description;
+  update();
+}
+$("#undo").onclick = () => {
+  const edit = repairs.pop();
+  if (!edit) return;
+  editor.setRangeText(
+    edit.before,
+    edit.start,
+    edit.start + edit.after.length,
+    "end",
+  );
+  receipt.hidden = !repairs.length;
+  $("#change").textContent = repairs.at(-1)?.description ?? "";
+  update();
+};
 
 function failed(reason) {
   message("Could not analyze this document", reason);
@@ -251,14 +293,47 @@ worker.onmessage = ({ data }) => {
   if (!reading.hidden) showPreview(true);
 };
 
-function repair(article, field, label, apply) {
+function repair(article, field, label, apply, previous) {
   const form = element("form");
-  form.append(field, element("button", label));
+  const edit = element("label", null, "edit");
+  const submit = element("button", label);
+  if (previous) {
+    const removed = element("del", previous);
+    removed.title = previous;
+    const arrow = element("span", "→");
+    arrow.setAttribute("aria-hidden", "true");
+    edit.append(removed, arrow);
+    submit.className = "primary";
+    const target = element("button", null, "target");
+    target.type = "button";
+    const heading = () => sections[field.selectedIndex - 1];
+    const showTarget = () => {
+      const section = heading();
+      target.hidden = !section;
+      if (section) {
+        const name = section.content || field.value;
+        target.title = "Jump to " + name + " on line " + section.location.line;
+        target.setAttribute("aria-label", target.title);
+        target.replaceChildren(
+          element("span", name),
+          element("small", section.location.line),
+        );
+      }
+    };
+    field.onchange = showTarget;
+    target.onclick = () => jump(heading().location.line);
+    showTarget();
+    form.append(target);
+  } else {
+    edit.append(element("span", "Owner:"));
+  }
+  edit.append(field);
+  form.prepend(edit);
+  form.append(submit);
   form.onsubmit = (event) => {
     event.preventDefault();
     if (!field.value.trim()) return field.focus();
     apply(field.value.trim());
-    update();
   };
   article.append(form);
 }
@@ -278,6 +353,11 @@ function finding(d) {
     button.append(icon("arrow"));
     button.onclick = () => jump(line);
     item.append(button);
+    const row = mirror.children[line - 1];
+    const mark = () =>
+      row?.classList.toggle("inspected", item.matches(":hover, :focus-within"));
+    for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"])
+      item.addEventListener(event, mark);
   }
   if (d.code === "broken-anchor") {
     const anchor = d.message.split(": ")[1];
@@ -308,8 +388,18 @@ function finding(d) {
       );
       if (choices.length === 1) select.value = "#" + choices[0].metadata.anchor;
       select.required = true;
-      repair(item, select, "Update link", (value) =>
-        editor.setRangeText(value, start, start + anchor.length, "end"),
+      repair(
+        item,
+        select,
+        "Update link",
+        (value) =>
+          replaceRange(
+            start,
+            anchor.length,
+            value,
+            "Updated link on line " + line,
+          ),
+        anchor,
       );
     } else item.append(element("p", d.suggestion));
   } else if (d.code === "missing-owner") {
@@ -325,7 +415,12 @@ function finding(d) {
     owner.maxLength = 120;
     const at = offsets[line - 1] + lines[line - 1].length;
     repair(item, owner, "Assign owner", (value) =>
-      editor.setRangeText("\nOwner: " + value, at, at, "end"),
+      replaceRange(
+        at,
+        0,
+        "\nOwner: " + value,
+        "Assigned owner on line " + line,
+      ),
     );
   } else {
     item.append(element("h2", d.message));
@@ -341,18 +436,38 @@ function render() {
   if (!graph) return;
   panel.replaceChildren();
   panel.scrollTop = 0;
+  mirror
+    .querySelectorAll(".inspected")
+    .forEach((row) => row.classList.remove("inspected"));
   if (view === "review") {
     if (!editor.value.trim())
       return message(
         "Start writing",
         "Paste Markdown or open a file to review it.",
       );
-    if (!issues.length)
-      return message(
+    if (!issues.length) {
+      message(
         "No findings",
-        "Scribe found no issues in the supported Markdown checks. External links were not visited.",
+        "Local checks passed. External links were not visited.",
         "clean",
       );
+      if (repairs.length) {
+        const changes = element("ol", null, "changes");
+        changes.setAttribute("aria-label", "Recent repairs");
+        for (const edit of repairs) {
+          const row = element("li");
+          const label = element("div", edit.description);
+          label.prepend(icon("ok"));
+          const diff = element("code");
+          if (edit.before) diff.append(element("del", edit.before), " → ");
+          diff.append(element("ins", edit.after.trim()));
+          row.append(label, diff);
+          changes.append(row);
+        }
+        panel.append(changes);
+      }
+      return;
+    }
     issues.slice(0, 100).forEach((d) => panel.append(finding(d)));
     if (issues.length > 100)
       panel.append(
@@ -400,6 +515,7 @@ tabs.forEach(
 );
 
 function load(source, name, isExample = true) {
+  resetRepairs();
   $("#doc-example").hidden = !isExample;
   showPreview(false);
   editor.value = source;

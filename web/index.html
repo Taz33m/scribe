@@ -30,6 +30,13 @@
       type="font/woff2"
       crossorigin
     />
+    <link
+      rel="preload"
+      as="font"
+      href="fonts/instrument-serif.woff2"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
@@ -38,12 +45,10 @@
       <div class="mast">
         <h1><img src="mark.svg" width="34" height="31" alt="" />Scribe</h1>
         <nav aria-label="Workspace">
-          <button id="back" data-icon="editor" aria-current="page">
-            Editor
-          </button>
-          <button id="check-folder" data-icon="folder">Folder</button>
-          <button id="history-example" data-icon="history">History</button>
-          <button id="build-example" data-icon="build">Build</button>
+          <button id="back" aria-current="page">Editor</button>
+          <button id="check-folder">Folder</button>
+          <button id="history-example">History</button>
+          <button id="build-example">Build</button>
         </nav>
         <span class="local" title="Files are processed in this browser"
           >Local only</span
@@ -110,29 +115,16 @@
       <main class="document-mode">
         <section class="paper" aria-label="Markdown source">
           <div class="bar" role="group" aria-label="Document view">
-            <button
-              class="tab"
-              id="source"
-              data-icon="code"
-              aria-pressed="true"
-            >
-              Source
-            </button>
-            <button
-              class="tab"
-              id="preview"
-              data-icon="preview"
-              aria-pressed="false"
-              disabled
-            >
+            <button class="tab" id="source" aria-pressed="true">Source</button>
+            <button class="tab" id="preview" aria-pressed="false" disabled>
               Preview
             </button>
             <button
               class="text"
               id="theme"
-              data-icon="sun"
-              aria-label="Use light editor"
-              title="Use light editor"
+              data-icon="moon"
+              aria-label="Use dark editor"
+              title="Use dark editor"
             ></button>
           </div>
           <div class="editor">
@@ -166,6 +158,10 @@
             <button aria-pressed="false" data-view="records">Records</button>
           </div>
           <div id="panel"></div>
+          <div class="receipt" hidden>
+            <span role="status" id="change"></span>
+            <button class="text" id="undo" data-icon="reset">Undo</button>
+          </div>
           <button id="export" data-icon="export" disabled>
             Export graph <span>JSON</span>
           </button>

@@ -41,18 +41,46 @@ try {
       "Night train pilot",
     );
     assert.equal(await page.locator("#reading .custom-block").count(), 2);
-    await button("Use light editor").press("Enter");
-    await button("Use dark editor").waitFor();
+    await button("Use dark editor").press("Enter");
+    await button("Use light editor").waitFor();
     await button("Source").press("Enter");
     assert(await src.evaluate((el) => document.activeElement === el));
     assert.equal(await src.inputValue(), initial);
+    assert.equal(await page.locator("del").textContent(), "#rollout");
+    const target = page.locator("button.target");
+    await page.locator("select").selectOption("#ticketing");
+    await target.click();
+    assert.equal(
+      await src.evaluate((el) =>
+        el.value.slice(el.selectionStart, el.selectionEnd),
+      ),
+      "## Ticketing",
+    );
+    await page.locator("select").selectOption("#rollout-plan");
     await button("Update link").click();
     await count(1);
     assert((await src.inputValue()).includes("(#rollout-plan)"));
     await page.locator("form input").fill("@ops");
     await button("Assign owner").click();
     await count(0);
+    assert.deepEqual(await page.locator(".changes ins").allTextContents(), [
+      "#rollout-plan",
+      "Owner: @ops",
+    ]);
     const edited = await src.inputValue();
+    await button("Undo").click();
+    await count(1);
+    assert(!(await src.inputValue()).includes("Owner: @ops"));
+    await button("Undo").click();
+    await count(2);
+    assert.equal(await src.inputValue(), initial);
+    assert(await page.locator("#undo").isHidden());
+    await button("Update link").click();
+    await count(1);
+    await page.locator("form input").fill("@ops");
+    await button("Assign owner").click();
+    await count(0);
+    assert.equal(await src.inputValue(), edited);
     await button("History").click();
     await page.locator("#details .history").waitFor();
     await button("Build").click();
@@ -63,7 +91,7 @@ try {
     await page.locator('[data-scope="html"]').waitFor();
     await button("Editor").click();
     assert.equal(await src.inputValue(), edited);
-    await button("Use dark editor").click();
+    await button("Use light editor").click();
     await button("Outline").click();
     await page.locator(".row").last().click();
     assert.equal(
@@ -111,6 +139,7 @@ try {
     await button("Update link").click();
     await count(0);
     await src.fill("~~~\n# test");
+    assert(await page.locator("#undo").isHidden());
     await count(1);
     await src.fill(
       "# Sample\n\n[external](https://example.org/) ![portrait](https://example.org/test.png)\n\n<img src=x onerror=alert()>",

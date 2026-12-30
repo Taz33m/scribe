@@ -98,9 +98,18 @@ A 2xx response confirms reachability. Scribe retries HEAD responses of 404, 405,
 
 [![Scribe highlighting lines 3 and 15 in the night train pilot, with controls to update the link and assign the task](assets/review.png)](https://taz33m.github.io/scribe/)
 
-In the [editor](https://taz33m.github.io/scribe/), choose **Update link**, enter `@ops`, then choose **Assign owner**. The review clears. Open **Records** to jump to the decision or task, then save the revised Markdown or export the graph.
+In the [editor](https://taz33m.github.io/scribe/), **Line 3** jumps to the broken link. Select **Rollout plan** below the replacement to inspect the heading on line 11. Choose **Update link**, enter `@ops` and choose **Assign owner**. Both findings clear and the review shows the two edits.
 
-Switch to **Preview** to read the formatted note. Links stay inactive and images appear as alt text so the preview makes no requests. Switch to **Source** to edit, or select a line number in the review to jump straight to the finding. The sun and moon buttons switch the editor between light and dark.
+**Undo** reverses the last repair. You can undo up to 30 consecutive repairs until you type in the source or open another file. **Save .md** downloads the edited Markdown. **Export graph** downloads its sections, records and links as JSON.
+
+<details>
+<summary>See the repaired note and edit history</summary>
+
+[![The formatted night train pilot and two applied fixes](assets/preview.png)](https://taz33m.github.io/scribe/)
+
+</details>
+
+Switch to **Preview** to read the formatted note. Links stay inactive and images appear as alt text so the preview makes no requests. Switch to **Source** to edit, or select a line number in the review to jump straight to the finding. The editor opens on a light background. Use the moon or sun button to change the theme.
 
 The editor runs Rust through WebAssembly in a web worker. Only the editor theme is saved as a preference. Files and pasted text stay in the tab. Save a copy before closing it. The editor accepts UTF-8 documents up to 256 KiB and 5,000 lines. Use the CLI for larger documents.
 
@@ -179,4 +188,4 @@ The [nine-README benchmark](benchmarks/README.md) checks **99 heading locations*
 
 Run `cargo test --locked` for the Rust suite. [Build and test the browser version](benchmarks/README.md#browser-checks) or inspect [GitHub Actions](https://github.com/Taz33m/scribe/actions/workflows/ci.yml).
 
-[Editable Bleed design](assets/scribe.bleed) · [MIT license](LICENSE) · Local fonts include [Inter](web/fonts/inter-OFL.txt) and [JetBrains Mono](web/fonts/jetbrains-mono-OFL.txt).
+[Editable Bleed design](assets/scribe.bleed) · [MIT license](LICENSE) · Local fonts include [Instrument Serif](web/fonts/instrument-serif-OFL.txt), [Inter](web/fonts/inter-OFL.txt) and [JetBrains Mono](web/fonts/jetbrains-mono-OFL.txt).
