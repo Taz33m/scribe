@@ -27,6 +27,7 @@ jobs:
           cargo build --locked --release
           target/release/scribe README.md --check
           target/release/scribe README.md --links --root .
+          target/release/scribe benchmarks --links
       - name: Compare the pinned READMEs with independent source locations
         run: python3 benchmarks/check.py target/release/scribe
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -50,6 +51,7 @@ jobs:
           node scripts/browser.mjs
           node scripts/folder-browser.mjs
           node scripts/site-browser.mjs
+          node scripts/history-browser.mjs
           "$RUNNER_TEMP/oracle/bin/python" benchmarks/links.py target/release/scribe --browser
       - name: Check MkDocs and mdBook against rendered pages and controlled changes
         run: |
@@ -62,6 +64,9 @@ jobs:
           "$python" -B benchmarks/build_mdbook.py
           "$python" -B benchmarks/build_mkdocs.py
           "$python" -B benchmarks/sites.py target/release/scribe
+      - name: Replay Git revisions and independently recheck the repaired HTTPX build
+        run: |
+          "$RUNNER_TEMP/oracle/bin/python" -B benchmarks/history.py target/release/scribe --rendered target/rendered
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: web }

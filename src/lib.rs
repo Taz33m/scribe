@@ -115,9 +115,14 @@ pub fn review_links(input: &str) -> Result<String, String> {
     struct Review {
         files: Vec<links::File>,
         site: Option<links::site::Build>,
+        previous: Option<links::history::Previous>,
     }
-    let Review { files, site } = serde_json::from_str(input).map_err(|e| e.to_string())?;
-    let mut report = links::review_project(links::Project { files }, None, site)?;
+    let Review {
+        files,
+        site,
+        previous,
+    } = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let mut report = links::review_with_history(links::Project { files }, None, site, previous)?;
     report.redact_external();
     serde_json::to_string(&report).map_err(|e| e.to_string())
 }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Review Markdown in your browser. Check links across a folder and compare Markdown with the HTML produced by MkDocs or mdBook."
+      content="Review Markdown in your browser. Find broken links, compare versions to recover renamed targets, and check the HTML produced by MkDocs or mdBook."
     />
     <meta
       http-equiv="Content-Security-Policy"
@@ -45,7 +45,6 @@
       <nav aria-label="Folder controls" class="folder-mode" hidden>
         <button id="back" class="text">← Editor</button>
         <button id="folder-example" hidden>Try example</button>
-        <button id="build-example" hidden>Compare sample build</button>
         <input id="directory" type="file" webkitdirectory multiple hidden />
         <button id="open-folder" class="dark">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -95,8 +94,18 @@
           <button data-scope="markdown">Markdown <span></span></button>
           <button data-scope="changed">Changed <span></span></button>
           <button data-scope="html">HTML issues <span></span></button>
+          <button data-scope="history" hidden>
+            History repairs <span></span>
+          </button>
         </div>
         <span id="site-status" role="status"></span>
+        <input
+          id="previous-directory"
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+        />
         <input
           id="html-directory"
           type="file"
@@ -104,10 +113,18 @@
           multiple
           hidden
         />
-        <button id="open-site" aria-describedby="site-status">
+        <button id="history-example" hidden>Try a rename</button>
+        <button id="build-example" hidden>Compare sample build</button>
+        <button id="open-previous" aria-describedby="site-status" hidden>
+          Add previous folder
+        </button>
+        <button id="open-site" aria-describedby="site-status" hidden>
           Add HTML folder
         </button>
         <button id="remove-build" class="text" hidden>Remove build</button>
+        <button id="remove-previous" class="text" hidden>
+          Remove previous
+        </button>
       </div>
       <section class="paper" aria-label="Links by source file">
         <div class="bar">

@@ -1,0 +1,222 @@
+[
+  {
+    "repo": "rust-lang/book",
+    "before": "1ee7975b247d0c00dace93257f7cd15355687d48",
+    "after": "9c1f4c8cd6712594924e17a58f3cecd63562bdfa",
+    "root": "src",
+    "source": "SUMMARY.md",
+    "old": "ch17-01-tasks.md",
+    "new": "ch17-01-futures-and-syntax.md",
+    "note": "The first async chapter was renamed to match its title. The second chapter was also renamed in the same change."
+  },
+  {
+    "repo": "rust-lang/book",
+    "before": "82a4a49789bc96db1a1b2a210b4c5ed7c9ef0c0d",
+    "after": "dc0613106f7791f9abf9c55ec9bde5bc3cab146a",
+    "root": "src",
+    "source": "ch18-02-trait-objects.md",
+    "old": "ch20-04-advanced-types.html#dynamically-sized-types-and-the-sized-trait",
+    "new": "ch20-03-advanced-types.html#dynamically-sized-types-and-the-sized-trait",
+    "note": "The authors closed a numbering gap in chapter 20. This reference uses the generated HTML route and keeps the section anchor."
+  },
+  {
+    "repo": "rust-lang/nomicon",
+    "before": "a0c1de174abda5bc5655ed27b0c5741a1a48a92e",
+    "after": "c005be94939cdb80a130ce5b8ebb7d786168637b",
+    "root": "src",
+    "source": "SUMMARY.md",
+    "old": "panic-implementation.md",
+    "new": "panic-handler.md",
+    "note": "The panic attribute and its chapter were renamed together. The examples were revised to remove unstable features."
+  },
+  {
+    "repo": "rust-lang/nomicon",
+    "before": "04616a672be7db005a653a21e19e6dade9131c49",
+    "after": "edf0d9001de5cf34b62412f28c5a639b810cfd1a",
+    "root": "src",
+    "source": "SUMMARY.md",
+    "old": "arc-and-mutex.md",
+    "new": "./arc-mutex/arc-and-mutex.md",
+    "note": "The Arc and Mutex chapters moved into one directory. The authors also updated the introduction and used an explicit relative path."
+  },
+  {
+    "repo": "rust-lang/nomicon",
+    "before": "edf0d9001de5cf34b62412f28c5a639b810cfd1a",
+    "after": "1ff9110134342ae38e0b0fb674d0686094ab8b1c",
+    "root": "src",
+    "source": "SUMMARY.md",
+    "old": "README.md",
+    "new": "intro.md",
+    "note": "The authors renamed and reflowed the introduction. Git records a deletion and addition at the default similarity threshold."
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "before": "fe6a389daefc6376db2f835b35ef3c774c6f8d97",
+    "after": "a118183f5e8c9e07cb55dd4ca7939defe35272e8",
+    "root": "docs",
+    "source": "about/release-notes.md",
+    "old": "../user-guide/custom-themes.md#theme-configuration",
+    "new": "../dev-guide/themes.md#theme-configuration",
+    "note": "The theme developer guide changed both its directory and filename. The release notes still refer to the same section."
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "before": "fe6a389daefc6376db2f835b35ef3c774c6f8d97",
+    "after": "a118183f5e8c9e07cb55dd4ca7939defe35272e8",
+    "root": "docs",
+    "source": "about/release-notes.md",
+    "old": "../user-guide/plugins.md#on_build_error",
+    "new": "../dev-guide/plugins.md#on_build_error",
+    "note": "Plugin hooks moved from the user guide to the developer guide. The link keeps the underscore in the hook name."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "34baf1254115f113c031ffc0d9424bb89616ad49",
+    "after": "28c62c33218258fdb0f53f7d26c607b24dd6ed50",
+    "root": "docs",
+    "source": "why.md",
+    "old": "api/standard_library_types.md#typingnamedtuple",
+    "new": "api/standard_library_types.md#named-tuples",
+    "note": "The standard library reference changed its code-formatted typing.NamedTuple heading to Named tuples. The adjacent TypedDict link stayed unchanged."
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "before": "fe6a389daefc6376db2f835b35ef3c774c6f8d97",
+    "after": "a118183f5e8c9e07cb55dd4ca7939defe35272e8",
+    "root": "docs",
+    "source": "about/release-notes.md",
+    "old": "../user-guide/styling-your-docs.md#overriding-template-blocks",
+    "new": "../user-guide/customizing-your-theme.md#overriding-template-blocks",
+    "note": "A guide split sent template override instructions to the customization page and theme descriptions to a separate page."
+  },
+  {
+    "repo": "rust-lang/mdBook",
+    "before": "7e7e779ef7ae29ac051858b7e8c27843880c2366",
+    "after": "aa4cb9465ff0a214da1b98c105c9939eeb089456",
+    "root": "guide/src",
+    "source": "SUMMARY.md",
+    "old": "format/config.md",
+    "new": "format/configuration/README.md",
+    "note": "The configuration page split into an overview and four topics. The summary points to the new overview even though Git identifies the renderers topic as the rename."
+  },
+  {
+    "repo": "rust-lang/mdBook",
+    "before": "7e7e779ef7ae29ac051858b7e8c27843880c2366",
+    "after": "aa4cb9465ff0a214da1b98c105c9939eeb089456",
+    "root": "guide/src",
+    "source": "format/theme/README.md",
+    "old": "../config.md#html-renderer-options",
+    "new": "../configuration/renderers.md#html-renderer-options",
+    "note": "The theme guide points to the renderers topic after the same split because that page contains the HTML options."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "1546db3cae0179ac7ced4ec16dd723a61609c566",
+    "after": "9c91f856d8710a4f5e8cf34a7662b9324020db1e",
+    "root": "docs",
+    "source": "integrations/mypy.md",
+    "old": "../usage/model_config.md",
+    "new": "../concepts/config.md",
+    "note": "A documentation reorganization moved model configuration out of the usage directory and shortened its filename."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "94c748001a32992a587694b999fb1f3d2f1fc1fe",
+    "after": "5aa850687b969e7c0526f9ecedab94d88b3e1a07",
+    "root": "docs",
+    "source": "errors/errors.md",
+    "old": "../usage/models.md#recursive-models",
+    "new": "../usage/models.md#nested-models",
+    "note": "The model guide changed the heading from recursive models to nested models. The error guide retained its original link text."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "27411c4d10e6132ce05160818d265ed22898b0fd",
+    "after": "e04a49db4ab84190896892446d6ba40cccefb0a0",
+    "root": "docs",
+    "source": "concepts/models.md",
+    "old": "#rebuild-model-schema",
+    "new": "#rebuilding-model-schema",
+    "note": "The models page changed its own section heading and updated a local link from the list of methods."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "da0449e00fa1ed203c18e81adae9775c4bbbad6f",
+    "after": "a2eb22bd42d919eef82461a1a77ae6d23a191b48",
+    "root": "docs",
+    "source": "concepts/config.md",
+    "old": "models.md#extra-fields",
+    "new": "models.md#extra-data",
+    "note": "The authors shortened and relocated the extra fields section and renamed it Extra data."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "c409bc7779ade743429d46fe9eaabedf950a1c73",
+    "after": "3173cf582ffa3a2bfb027bab0e28bf0da0a1e50e",
+    "root": "docs",
+    "source": "concepts/validation_decorator.md",
+    "old": "types.md#composing-types-via-annotated",
+    "new": "types.md#using-the-annotated-pattern",
+    "note": "The validation guide kept its Annotated link text after the types page renamed the section. A similar heading was added to the fields page."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "b0175de473823f6f6927b9ecdc8998059727a086",
+    "after": "ffc084053b1ed87927c4c10e6dc2d17f6a4f2cac",
+    "root": "docs",
+    "source": "migration.md",
+    "old": "concepts/serialization.md#subclass-instances-for-fields-of-basemodel-dataclasses-typeddict",
+    "new": "concepts/serialization.md#subclasses-of-model-like-types",
+    "note": "A serialization rewrite replaced a long list of model classes with a shorter heading. The page also has a section on subclasses of supported types."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "45c3fc1acf132fb303421f5fe2ef9e896adc74db",
+    "after": "4a66dc2fec70b5a1eb95410cc8c9bb33ad4f9dbb",
+    "root": "docs",
+    "source": "examples/dynamic_models.md",
+    "old": "../concepts/experimental.md#missing-sentinel",
+    "new": "../concepts/types.md#missing-sentinel",
+    "note": "The MISSING sentinel became stable. Its section moved between two pages that both still exist."
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "before": "ea37c7892844f41f306bcb3d2bf97b64264b6ce9",
+    "after": "d9bf7f70f6f853e799eeffb3dbfadb06527993b9",
+    "root": "docs",
+    "source": "usage/dataclasses.md",
+    "old": "models.md#typeadapter",
+    "new": "type_adapter.md",
+    "note": "TypeAdapter gained its own page. The dataclasses guide now links to the page without a fragment."
+  },
+  {
+    "repo": "rust-lang/book",
+    "before": "f5ce5888e70770093769f1880f8f1d53d197f26f",
+    "after": "10f89936b02dc366a2d0b34083b97cadda9e0ce4",
+    "root": "src",
+    "source": "SUMMARY.md",
+    "old": "ch19-02-advanced-lifetimes.md",
+    "new": null,
+    "note": "The authors deleted Advanced Lifetimes and removed its summary entry. Nearby advanced topics and the lifetime syntax chapter are distinct."
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "before": "2641b6409d3b9089b5f297565831b103d2fd0cd2",
+    "after": "50e17344901579c12f1c97f4438705485f88d517",
+    "root": "docs",
+    "source": "user-guide/custom-themes.md",
+    "old": "configuration.md#site_favicon",
+    "new": null,
+    "note": "The site_favicon setting was deprecated. Its section and template reference were removed while other site_ settings remained."
+  },
+  {
+    "repo": "Kludex/starlette",
+    "before": "e5b8a5d200504a2608bed11fe6f66b1d20b9ae2c",
+    "after": "501b86185461d107869917ced367d5624f82e3fb",
+    "root": "docs",
+    "source": "database.md",
+    "old": "#migrations",
+    "new": null,
+    "note": "Starlette removed the databases package tutorial, including its migrations section and link. The remaining page only lists alternative libraries."
+  }
+]

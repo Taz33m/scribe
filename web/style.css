@@ -519,22 +519,24 @@ nav .text {
   border-bottom: 1px solid var(--rule);
   min-height: 58px;
 }
+#scopes[hidden] + #site-status {
+  margin-right: auto;
+}
 #site-status {
   color: var(--muted);
   font-size: 14px;
   overflow-wrap: anywhere;
   padding: 8px 0;
 }
-#open-site {
-  margin-left: auto;
+#comparison > button {
   white-space: nowrap;
 }
-#remove-build {
+#comparison > .text {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#remove-build:hover {
+#comparison > .text:hover {
   color: var(--red);
 }
 #scopes {
@@ -620,7 +622,7 @@ nav .text:hover {
   overflow: auto;
   scrollbar-width: thin;
   overflow-wrap: anywhere;
-  padding-bottom: 18px;
+  padding-bottom: 12px;
 }
 #results {
   background: #fffefa;
@@ -748,6 +750,35 @@ nav .text:hover {
   color: #286452;
   font-weight: 600;
 }
+#details:has(.history) {
+  padding-block: 18px;
+}
+#details:has(.history) .label {
+  margin-bottom: 4px;
+}
+#details:has(.history) h3 {
+  margin: 14px 0 8px;
+  padding-top: 10px;
+}
+#details:has(.history) .excerpt {
+  padding: 9px 12px;
+}
+.history {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+#details .history h3 {
+  flex-direction: column;
+  gap: 4px;
+}
+#details .history bdi {
+  max-width: 100%;
+}
+#details .history .excerpt {
+  color: var(--accent);
+  background: var(--shade);
+}
 #report {
   color: var(--ink);
 }
@@ -769,6 +800,10 @@ nav .text:hover {
     flex-wrap: wrap;
     gap: 0 12px;
   }
+  #comparison:has(> button:not(.text):not([hidden])) #site-status {
+    flex-basis: 100%;
+    padding-bottom: 0;
+  }
   #site-status {
     flex: 1;
     font-size: 13px;
@@ -780,12 +815,12 @@ nav .text:hover {
     gap: 6px;
   }
   #scopes button,
-  #open-site {
+  #comparison > button {
     min-height: 42px;
     font-size: 13px;
     gap: 4px;
   }
-  #open-site {
+  #comparison > button:not(.text) {
     margin: 8px 0;
     padding: 4px 8px;
   }
@@ -820,6 +855,9 @@ nav .text:hover {
   }
 }
 @media (max-width: 505px) {
+  .history {
+    grid-template-columns: 1fr;
+  }
   header {
     flex-wrap: wrap;
     padding: 16px 0 12px;

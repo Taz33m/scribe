@@ -121,7 +121,7 @@ impl Lexer<'_> {
         } else {
             Cow::Borrowed(input)
         };
-        let (markdown, mut custom) = mask_blocks(&input);
+        let (markdown, mut custom) = mask_blocks(&input, false);
         let mut events = Markdown::new(&markdown).into_offset_iter();
         let mut tokens = Vec::new();
         let mut cursor = Cursor::new(&input);
@@ -336,13 +336,13 @@ struct Block<'a> {
 }
 
 pub(crate) fn markdown_body(input: &str) -> Cow<'_, str> {
-    mask_blocks(input).0
+    mask_blocks(input, true).0
 }
 
 /// Substitute a thematic break for each custom block. Keeping every byte
 /// offset and line break intact lets CommonMark resolve references across
 /// blocks and keeps diagnostics anchored to the original source.
-fn mask_blocks(input: &str) -> (Cow<'_, str>, HashMap<usize, Block<'_>>) {
+fn mask_blocks(input: &str, links: bool) -> (Cow<'_, str>, HashMap<usize, Block<'_>>) {
     let mut blocks = HashMap::new();
     if !input.contains("!!!") {
         return (Cow::Borrowed(input), blocks);
@@ -364,6 +364,15 @@ fn mask_blocks(input: &str) -> (Cow<'_, str>, HashMap<usize, Block<'_>>) {
     });
     let mut masked = String::with_capacity(input.len());
     let mut copied = 0;
+    let last_close = if links {
+        let mut end = input.len();
+        input.split_inclusive('\n').rev().find_map(|line| {
+            end -= line.len();
+            (line.trim() == "!!!").then_some(end)
+        })
+    } else {
+        None
+    };
     while let Some((start, line)) = lines.next() {
         let trimmed = line.trim_start_matches(' ');
         let indent = line.len() - trimmed.len();
@@ -391,6 +400,11 @@ fn mask_blocks(input: &str) -> (Cow<'_, str>, HashMap<usize, Block<'_>>) {
         // Scribe's closing delimiter. It must not hide the rest of the file.
         // Keep explicitly closed custom records and all reserved record kinds.
         if !matches!(kind, "todo" | "decision" | "constraint" | "assumption") {
+            // A bare admonition with no closing delimiter is ordinary
+            // Markdown in folder reviews, even if the body is misindented.
+            if links && last_close.is_none_or(|end| end < marker) {
+                continue;
+            }
             let rest = &input[start + line.len()..];
             let mut body = rest.lines().filter(|s| !s.trim().is_empty()).peekable();
             let indented = |s: &&str| s.starts_with("    ") || s.starts_with('\t');

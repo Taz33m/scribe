@@ -1,14 +1,46 @@
 # Scribe
 
-A teammate renames **Rollout** to **Rollout plan** in `docs/launch.md`. The README still points to the old heading. Both files exist. The link is broken.
+The README still links to **First departure**. The heading now says **Rollout plan**. The paragraph underneath it moved intact.
 
-Scribe checks Markdown links across a folder, shows the source line and suggests a destination when the match is clear. Add your MkDocs or mdBook output to see what changed during the build. The browser and CLI run the same Rust engine.
+Scribe follows that paragraph through Git history and shows you where the link should go. You can compare two Markdown folders in the browser or run the same Rust engine in CI.
 
-**[Try the folder example ↗](https://taz33m.github.io/scribe/#folder)**　·　[Compare a build](https://taz33m.github.io/scribe/#build)　·　[Run locally](#run-locally)　·　[Benchmarks](#verification)　·　[Review a single note](#review-a-single-note)
+**[Try a rename ↗](https://taz33m.github.io/scribe/#history)**　·　[Check a folder](https://taz33m.github.io/scribe/#folder)　·　[Compare a build](https://taz33m.github.io/scribe/#build)　·　[Install](#run-locally)　·　[Benchmarks](#verification)
+
+[![Scribe compares First departure with Rollout plan and suggests docs/launch.md#rollout-plan](assets/history.png)](https://taz33m.github.io/scribe/#history)
+
+## Follow a rename
+
+Open the [example](https://taz33m.github.io/scribe/#history), select **History repairs** and compare the old and new headings. **Copy** gives you the replacement URL. **Remove previous** shows what the current folder can establish on its own.
+
+For your own files, choose **Open folder** for the current Markdown tree, then **Add previous folder** for an earlier copy with the same root. The browser reads both folders locally. You can download the JSON report without uploading your documents.
+
+With [Scribe installed](#run-locally), run these commands from your own repository.
+
+```sh
+# Compare uncommitted changes in docs/ with the last commit.
+scribe docs --history HEAD
+
+# Check the current tree against the previous commit and a fresh build.
+scribe docs --history HEAD~1 --site site --generator mkdocs
+
+# Compare two exported folders without a Git repository.
+scribe docs --previous ../previous-docs -f json > report.json
+```
+
+Choose a commit where the link worked. A local tag, branch or SHA works too. Scribe reads the same directory at that revision with Git. It does not check out files, fetch history or modify your working tree. In shallow CI clones, make sure the baseline commit is available. The Git baseline is limited to 20,000 Markdown documents or 64 MiB.
+
+A suggested URL must resolve in the current tree. With `--site` it must also resolve in the HTML output. Scribe shows the earlier target, current target and evidence in `links[].history`. The report records the resolved commit in `history.revision`. A suggestion leaves the original link **broken** until you edit and recheck it.
+
+Scribe can follow moved sections, renamed pages and some guide splits. If two passages look alike, a heading was rewritten from scratch or the old target never existed, it may leave the repair to you. [See the actual misses](benchmarks/history.md).
+
+<details>
+<summary>Check a folder without an earlier version</summary>
 
 [![A broken README link points to a renamed section. Scribe suggests docs/launch.md#rollout-plan](assets/folder.png)](https://taz33m.github.io/scribe/#folder)
 
-Select **Broken** to inspect the stale heading and missing station map. Choose **Open folder** to review your own docs. You can copy a suggested link or download the complete JSON report. Folder review leaves your files untouched.
+Select **Broken** in the [folder example](https://taz33m.github.io/scribe/#folder) to inspect the stale heading and missing station map. Scribe can suggest a unique filename or heading completion from the current files alone.
+
+</details>
 
 ## Check a built site
 
@@ -38,7 +70,7 @@ The output directory represents the site root. Scribe cannot infer deployment re
 With [Rust and Cargo](https://rustup.rs/) installed, run
 
 ```sh
-git clone --depth 1 https://github.com/Taz33m/scribe.git
+git clone https://github.com/Taz33m/scribe.git
 cd scribe
 cargo install --locked --path .
 scribe README.md --links --root .
@@ -47,6 +79,8 @@ scribe README.md --links --root .
 | Task | Command |
 | --- | --- |
 | Check a documentation tree | `scribe docs --links` |
+| Compare with an earlier commit | `scribe docs --history HEAD~1` |
+| Check a built mdBook | `scribe src --site book --generator mdbook` |
 | Review links from one file against a repository | `scribe docs/start.md --links --root .` |
 | Export every result, including skipped links | `scribe docs --links -f json > report.json` |
 | Print every result with source locations | `scribe docs --links -d` |
@@ -132,6 +166,8 @@ The [JSON example](graph.json) includes source positions, diagnostics and indexe
 - The parser works in memory and limits nesting to 128 levels. The browser lists the first 100 findings and exports all of them to JSON.
 
 ## Verification
+
+In the [revision benchmark](benchmarks/history.md), Scribe matched **24 of 27** maintainer-selected repairs with Git history and three with the current tree alone. Six of eight repairs matched in the separate test set. All five removed targets were left alone. Applying five history suggestions and one HTML spelling fix in a temporary HTTPX build reduced seven broken links to one across 990 checks.
 
 The [build benchmark](benchmarks/sites.md) checks four documentation projects and two URL layouts. Scribe and independent parsers agreed on **439 cross-file Markdown links** and **5,621 local HTML checks** across the four primary builds. Removing a rendered heading from each build broke six source links and 13 HTML links. Scribe caught all of them.
 

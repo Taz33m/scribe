@@ -34,6 +34,24 @@ Return to the [pilot overview](../README.md).`,
   },
 ];
 
+// A rename with no common prefix. Only the earlier folder explains this link.
+const renameExample = example.map(({ path, text }) => ({
+  path,
+  text: text
+    .replace(
+      "[rollout](docs/launch.md#rollout)",
+      "[schedule](docs/launch.md#first-departure)",
+    )
+    .replace(
+      "Start with one Friday departure from Albany.",
+      "Start with one Friday departure from Albany. Count passengers at each stop and send the totals to the dispatch office before midnight.",
+    ),
+}));
+const previousExample = renameExample.map(({ path, text }) => ({
+  path,
+  text: text.replace("## Rollout plan", "## First departure"),
+}));
+
 const exampleBuild = [
   {
     path: "index.html",
@@ -147,6 +165,7 @@ export function setupFolder(worker) {
     filters = $("#filters");
   const picker = $("#directory"),
     htmlPicker = $("#html-directory"),
+    previousPicker = $("#previous-directory"),
     comparison = $("#comparison"),
     siteStatus = $("#site-status"),
     scopes = $("#scopes"),
@@ -155,28 +174,30 @@ export function setupFolder(worker) {
     json,
     files,
     sourceName,
-    build,
+    exampleMode,
+    comparisonName,
     review,
     scope,
     links,
     visible,
     selected;
   const documents = new Map();
-  const pages = new Map();
+  const comparisonDocs = new Map();
 
   function message(title, detail) {
     details.replaceChildren(element("h2", title), element("p", detail));
   }
 
   function failed(reason) {
-    if (build && json) {
-      // The original Markdown review remains usable if the HTML can't be read.
-      build = null;
-      pages.clear();
-      $("#open-site").disabled = report.disabled = false;
-      siteStatus.textContent = reason;
+    if (comparisonName && json) {
+      // Keep the current review usable when the second folder is invalid.
+      comparisonName = null;
+      comparisonDocs.clear();
+      report.disabled = false;
+      showComparison(reason);
       return;
     }
+    comparison.hidden = true;
     $("#folder-status").textContent = "Review paused";
     message(
       "Could not check this folder",
@@ -184,15 +205,16 @@ export function setupFolder(worker) {
     );
   }
 
-  async function check(selection, withExampleBuild = false) {
+  async function check(selection, demo) {
     const id = ++job;
+    exampleMode = !selection;
     sourceName = selection
       ? selection[0].webkitRelativePath?.split("/")[0] || "Folder"
       : "night-train";
     $("#folder-name").textContent = sourceName;
     $("#example-label").hidden = !!selection;
     $("#folder-example").hidden = !selection;
-    $("#build-example").hidden = comparison.hidden = true;
+    comparison.hidden = true;
     $("#folder-status").textContent = "Checking…";
     $("#position").textContent = "Link details";
     $("#next").disabled = $("#previous").disabled = report.disabled = true;
@@ -200,40 +222,95 @@ export function setupFolder(worker) {
     results.replaceChildren();
     details.replaceChildren();
     documents.clear();
-    pages.clear();
-    json = links = visible = review = build = files = null;
+    comparisonDocs.clear();
+    json = links = visible = review = comparisonName = files = null;
     try {
-      const source = selection ? await readFolder(selection) : example;
+      const source = selection
+        ? await readFolder(selection)
+        : demo === "history"
+          ? renameExample
+          : example;
       if (id !== job) return;
       files = source;
       for (const { path, text } of files)
         if (text != null) documents.set(path, text);
-      if (withExampleBuild) compare();
+      if (demo) compare(demo);
       else worker.postMessage({ job: id, files });
     } catch (error) {
       if (id === job) failed(error.message);
     }
   }
 
-  async function compare(selection) {
+  async function compare(kind, selection) {
     const id = ++job;
-    build = selection ? selection[0].webkitRelativePath.split("/")[0] : "site";
-    $("#open-site").disabled = report.disabled = true;
-    $("#build-example").hidden = true;
-    comparison.hidden = false;
-    scopes.hidden = $("#remove-build").hidden = true;
-    $("#open-site").hidden = !selection;
-    siteStatus.textContent = "Checking HTML…";
+    const html = kind === "build";
+    comparisonName = selection
+      ? selection[0].webkitRelativePath.split("/")[0]
+      : html
+        ? "site"
+        : "night-train-v1";
+    report.disabled = true;
+    showComparison(html ? "Checking HTML…" : "Comparing versions…");
     try {
       const output = selection
-        ? await readFolder(selection, true)
-        : exampleBuild;
+        ? await readFolder(selection, html)
+        : html
+          ? exampleBuild
+          : previousExample;
       if (id !== job) return;
       for (const { path, text } of output)
-        if (text != null) pages.set(path, text);
-      worker.postMessage({ job: id, files, site: { files: output } });
+        if (text != null) comparisonDocs.set(path, text);
+      if (html) worker.postMessage({ job: id, files, site: { files: output } });
+      else
+        worker.postMessage({
+          job: id,
+          files,
+          previous: { files: output, revision: comparisonName },
+        });
     } catch (error) {
       if (id === job) failed(error.message);
+    }
+  }
+
+  function showComparison(status) {
+    const { site, history } = review || {};
+    comparison.hidden = false;
+    $("#history-example").hidden = $("#build-example").hidden =
+      !exampleMode || !!comparisonName;
+    $("#open-previous").hidden = $("#open-site").hidden =
+      exampleMode || !!comparisonName;
+    $("#remove-previous").hidden = !history;
+    $("#remove-build").hidden = !site;
+    scopes.hidden = !site && !history;
+    if (!site && !history) {
+      siteStatus.textContent =
+        status ||
+        (exampleMode
+          ? "Compare the example with an earlier version or its published pages."
+          : "Compare with an earlier Markdown folder or the matching MkDocs or mdBook output.");
+      return;
+    }
+    siteStatus.textContent = history
+      ? `Compared with ${history.revision} · ${count(history.documents, "document")}`
+      : [
+          comparisonName,
+          count(site.pages, "page"),
+          count(site.checked, "link") + " checked",
+          ...(site.uncertain ? [site.uncertain + " uncertain"] : []),
+          site.skipped + " skipped",
+        ].join(" · ");
+    const counts = {
+      markdown: review.links.length,
+      changed: site && review.links.filter(changed).length,
+      html: site && site.broken + site.uncertain,
+      history: history?.suggested,
+    };
+    for (const button of scopes.children) {
+      const n = counts[button.dataset.scope];
+      button.hidden = n == null;
+      button.querySelector("span").textContent = n;
+      button.disabled = !n;
+      button.onclick = () => showLinks(button.dataset.scope);
     }
   }
 
@@ -246,36 +323,11 @@ export function setupFolder(worker) {
     json = data.json;
     report.disabled = false;
     review = JSON.parse(json);
-    const site = review.site;
-    $("#build-example").hidden = files !== example || !!site;
-    comparison.hidden = files === example && !site;
-    $("#open-site").disabled = false;
-    $("#open-site").hidden = !!site;
-    scopes.hidden = $("#remove-build").hidden = !site;
-    siteStatus.textContent = site
-      ? [
-          build,
-          count(site.pages, "page"),
-          count(site.checked, "link") + " checked",
-          ...(site.uncertain ? [site.uncertain + " uncertain"] : []),
-          site.skipped + " skipped",
-        ].join(" · ")
-      : "Compare with the matching MkDocs or mdBook output.";
-    if (site) {
-      const counts = {
-        markdown: review.links.length,
-        changed: review.links.filter(changed).length,
-        html: site.broken + site.uncertain,
-      };
-      for (const button of scopes.children) {
-        const n = counts[button.dataset.scope];
-        button.querySelector("span").textContent = n;
-        button.disabled = !n;
-        button.onclick = () => showLinks(button.dataset.scope);
-      }
-    }
+    showComparison();
     showLinks(
-      site?.findings.length && !review.links.length ? "html" : "markdown",
+      review.site?.findings.length && !review.links.length
+        ? "html"
+        : "markdown",
     );
   });
 
@@ -285,13 +337,12 @@ export function setupFolder(worker) {
     for (const button of scopes.children)
       button.setAttribute("aria-pressed", button.dataset.scope === key);
     const site = review.site;
-    links = html
-      ? site.findings
-      : key === "changed"
-        ? review.links.filter(changed)
-        : review.links;
+    links = review.links;
+    if (html) links = site.findings;
+    if (key === "changed") links = links.filter(changed);
+    if (key === "history") links = links.filter((link) => link.history);
     const total = html ? site.broken + site.uncertain : 0;
-    $("#folder-name").textContent = html ? build : sourceName;
+    $("#folder-name").textContent = html ? comparisonName : sourceName;
     $("#folder-status").textContent = html
       ? links.length < total
         ? `First ${links.length} of ${total}`
@@ -331,7 +382,7 @@ export function setupFolder(worker) {
       key === "all" ? links : links.filter((link) => link.status === key);
     selected = -1;
     const first = visible.findIndex(
-      (link) => changed(link) && link.status === "broken",
+      (link) => link.history || (changed(link) && link.status === "broken"),
     );
     select(
       first >= 0
@@ -394,12 +445,19 @@ export function setupFolder(worker) {
     results.replaceChildren(fragment);
   }
 
-  function location(label, path, line, { column, url, source_status } = {}) {
+  function location(
+    label,
+    path,
+    line,
+    { column, url, source_status } = {},
+    container = details,
+    index = scope === "html" ? comparisonDocs : documents,
+  ) {
     const caption = element("h3", label);
     const suffix = line ? ":" + line + (column ? ":" + column : "") : "";
     caption.append(element("bdi", path + suffix));
-    details.append(caption);
-    const text = (scope === "html" ? pages : documents).get(path);
+    container.append(caption);
+    const text = index.get(path);
     if (!line || !text) return;
     // A large page may contain millions of newlines. Keep just this line.
     let offset = 0;
@@ -412,7 +470,7 @@ export function setupFolder(worker) {
     if (scope === "html") {
       // Even a minified page is shown only as a short, inert text excerpt.
       const start = Math.max(0, content.indexOf(url) - 100);
-      details.append(
+      container.append(
         element(
           "pre",
           (start ? "…" : "") +
@@ -438,7 +496,25 @@ export function setupFolder(worker) {
         );
       }
     }
-    details.append(excerpt);
+    container.append(excerpt);
+  }
+
+  function historyEvidence(history) {
+    const pair = element("div", null, "history");
+    const before = element("div");
+    const after = element("div");
+    after.dataset.status = "ok";
+    location(
+      "Previous target",
+      history.previous_path,
+      history.previous_line,
+      {},
+      before,
+      comparisonDocs,
+    );
+    location("Current target", history.path, history.line, {}, after);
+    pair.append(before, after);
+    details.append(pair, element("p", history.reason, "source-reason"));
   }
 
   function select(i, focus = false) {
@@ -471,6 +547,7 @@ export function setupFolder(worker) {
       prior.dataset.status = evidence.source_status;
       outcome.replaceChildren(prior, " → " + labels[link.status] + " in HTML");
     }
+    if (link.history) outcome.append(" · Repair from history");
     details.replaceChildren(
       outcome,
       element("h2", link.reason),
@@ -490,7 +567,8 @@ export function setupFolder(worker) {
       caption.append(page);
       details.append(caption);
     }
-    if (link.target)
+    if (link.history) historyEvidence(link.history);
+    else if (link.target)
       location(
         evidence ? "Markdown target" : "Target",
         link.target,
@@ -529,24 +607,34 @@ export function setupFolder(worker) {
 
   function openReview() {
     showMode(true);
-    if (!job) check(null, window.location.hash === "#build");
+    if (!job) {
+      const demo = window.location.hash.slice(1);
+      check(null, ["build", "history"].includes(demo) ? demo : null);
+    }
   }
   $("#check-folder").onclick = openReview;
   $("#back").onclick = () => showMode(false);
-  if (["#folder", "#build"].includes(window.location.hash)) openReview();
+  if (["#folder", "#build", "#history"].includes(window.location.hash))
+    openReview();
   $("#folder-example").onclick = () => check();
-  $("#build-example").onclick = () => compare();
-  $("#remove-build").onclick = () => {
-    pages.clear();
-    build = null;
+  $("#build-example").onclick = () => check(null, "build");
+  $("#history-example").onclick = () => check(null, "history");
+  $("#remove-build").onclick = $("#remove-previous").onclick = () => {
+    comparisonDocs.clear();
+    comparisonName = null;
     comparison.hidden = true;
     report.disabled = true;
     worker.postMessage({ job: ++job, files });
   };
   $("#open-site").onclick = () => htmlPicker.click();
   htmlPicker.onchange = () => {
-    if (htmlPicker.files.length) compare(htmlPicker.files);
+    if (htmlPicker.files.length) compare("build", htmlPicker.files);
     htmlPicker.value = "";
+  };
+  $("#open-previous").onclick = () => previousPicker.click();
+  previousPicker.onchange = () => {
+    if (previousPicker.files.length) compare("history", previousPicker.files);
+    previousPicker.value = "";
   };
   $("#open-folder").onclick = () => picker.click();
   picker.onchange = () => {

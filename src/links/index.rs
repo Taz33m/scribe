@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 #[derive(Default)]
 pub(super) struct Document {
     pub generated: bool,
+    pub headings: Vec<(usize, String)>,
     pub anchors: BTreeMap<String, usize>,
     pub links: Vec<(usize, usize, String)>,
 }
@@ -100,6 +101,7 @@ impl Document {
                                 slugs.heading(&title)
                             }
                         };
+                        doc.headings.push((line, slug.clone()));
                         doc.anchors.entry(slug).or_insert(line);
                     }
                 }

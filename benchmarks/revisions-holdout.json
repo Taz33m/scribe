@@ -1,0 +1,102 @@
+[
+  {
+    "repo": "astral-sh/uv",
+    "before": "666059bd88d2a10282379928ba70f3cb141ac1cf",
+    "after": "4b92f4fde442ee64c1ad2fc17182ef02cd32de49",
+    "root": "docs",
+    "source": "concepts/projects/sync.md",
+    "old": "../../guides/export.md",
+    "new": "./export.md",
+    "note": "The export guide moved beside the synchronization page in the project concepts directory."
+  },
+  {
+    "repo": "astral-sh/uv",
+    "before": "f461438611bddc027299fa6809f15d7f94ed53dc",
+    "after": "bf189c54142b9ab7a5fc1157f18c8b72d2d67c4d",
+    "root": "docs",
+    "source": "guides/integration/github.md",
+    "old": "../../concepts/authentication.md#git-credential-helpers",
+    "new": "../../concepts/authentication/git.md#git-credential-helpers",
+    "note": "The authentication guide split into five pages. The GitHub guide now points to the Git page for the credential helper section."
+  },
+  {
+    "repo": "astral-sh/ruff",
+    "before": "7d73e4b6dafbc891563deae9d6eb33bd658055f5",
+    "after": "0fa37a3c3328388956a0bed97e440e208caef28a",
+    "root": "docs",
+    "source": "faq.md",
+    "old": "faq.md#how-does-ruff-compare-to-mypy-or-pyright-or-pyre",
+    "new": "faq.md#how-does-ruff-compare-to-ty-mypy-pyright-or-pyre",
+    "note": "Ruff added ty to a comparison heading and updated a link that explicitly names the current page."
+  },
+  {
+    "repo": "pypa/pipx",
+    "before": "febd5e5dc44f8d49adc3480e8759aa28f41ca071",
+    "after": "6878365b1df6a3f79f5fed62c842943f39ce5193",
+    "root": "docs",
+    "source": "index.md",
+    "old": "faq.md",
+    "new": "comparisons.md",
+    "note": "The pipsi comparison in the FAQ became part of a broader comparison page. The homepage still directs readers there."
+  },
+  {
+    "repo": "pypa/hatch",
+    "before": "e93c31aaea06dd0acafa32e7f48a4a4cd71aeedd",
+    "after": "97c76ed53a38c1a376fb80a597d31752168527a0",
+    "root": "docs",
+    "source": "install.md",
+    "old": "history.md#hatchling",
+    "new": "history/hatchling.md",
+    "note": "Hatch and Hatchling gained separate changelogs. The installation guide now points directly to the Hatchling page."
+  },
+  {
+    "repo": "pypa/hatch",
+    "before": "6de802b882578e342bd5d397b8050b4b18574bc2",
+    "after": "8a5dc257ff8ad80ee543e83d12e259f1e8102035",
+    "root": "docs",
+    "source": "blog/posts/release-hatch-190.md",
+    "old": "../../config/static-analysis.md#versioning",
+    "new": "../../config/static-analysis.md#dependencies",
+    "note": "The instructions for pinning a Ruff version moved under Dependencies when Hatch expanded its static analysis settings."
+  },
+  {
+    "repo": "rust-lang/reference",
+    "before": "2749bce8307f4801d818b7697f38f34376a67d19",
+    "after": "ed69dfa154a52f4999491b102d8ca64e65f3835b",
+    "root": "src",
+    "source": "attributes.md",
+    "old": "attributes/diagnostics.md#the-debugger_visualizer-attribute",
+    "new": "attributes/debugger.md#the-debugger_visualizer-attribute",
+    "note": "The debugger visualizer attribute moved out of the diagnostics page. The attribute index follows its unchanged heading onto the new debugger page."
+  },
+  {
+    "repo": "rust-lang/rustc-dev-guide",
+    "before": "c7b9e8bf4375ef171e7a695170e20c581a8ec542",
+    "after": "732e7b524ddace9a58d5bd94b25878271afc7acc",
+    "root": "src",
+    "source": "llm-guidance/writing.md",
+    "old": "../contributing.md#performance",
+    "new": "../tests/perf.md#performance-considerations",
+    "note": "The performance guidance moved between two existing chapters and gained a more specific heading."
+  },
+  {
+    "repo": "astral-sh/ruff",
+    "before": "3f5a91cecfd113d9e4a8f40f960293457adc8db0",
+    "after": "97e3bd58752cccffab11bc5af937ee7b9cda0c6b",
+    "root": "docs",
+    "source": "editors/migration.md",
+    "old": "settings.md#lintrun",
+    "new": null,
+    "note": "The migration guide kept the name of the retired lint.run option as plain code and removed its link when the settings entry was deleted."
+  },
+  {
+    "repo": "rust-lang/rustc-dev-guide",
+    "before": "aea8edaa258147427c23fde33c392cdb789b8f36",
+    "after": "2b862a022c157deb35731653686138e7d5f5cbcc",
+    "root": "src",
+    "source": "building/suggested.md",
+    "old": "../tests/suggest-tests.md",
+    "new": null,
+    "note": "The authors removed the chapter on the obsolete test suggestion command and its reference from the build guide."
+  }
+]

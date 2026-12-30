@@ -60,6 +60,14 @@ struct Cli {
     #[arg(long, value_name = "DIR")]
     site: Option<std::path::PathBuf>,
 
+    /// Trace broken links to a local Git revision, e.g. HEAD~1. Implies --links
+    #[arg(long, value_name = "REV", conflicts_with = "previous")]
+    history: Option<String>,
+
+    /// Compare with an exported earlier Markdown tree. Implies --links
+    #[arg(long, value_name = "DIR")]
+    previous: Option<std::path::PathBuf>,
+
     /// Page routing rules for --site (default auto)
     #[arg(long, requires = "site", value_enum)]
     generator: Option<scribe::links::site::Generator>,
@@ -105,10 +113,28 @@ fn show_links(report: &Report, verbose: bool) {
                     format!("{page}{anchor}")
                 );
             }
+            if let Some(h) = &link.history {
+                eprintln!(
+                    "  {} · {}:{} → {}:{}",
+                    h.reason,
+                    h.previous_path.escape_debug(),
+                    h.previous_line,
+                    h.path.escape_debug(),
+                    h.line
+                );
+            }
             if let Some(suggestion) = &link.suggestion {
                 eprintln!("  Try {suggestion:?}");
             }
         }
+    }
+    if let Some(summary) = &report.history {
+        eprintln!(
+            "Baseline {} · {} documents · {} suggested repairs",
+            summary.revision.escape_debug(),
+            summary.documents,
+            summary.suggested
+        );
     }
     if let Some(site) = &report.site {
         for item in &site.findings {
@@ -152,7 +178,12 @@ fn check_links(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         .site
         .as_deref()
         .map(|path| (path, cli.generator.unwrap_or_default()));
-    let mut report = disk::scan_with_site(Path::new(&cli.input), cli.root.as_deref(), site)?;
+    let baseline = cli
+        .history
+        .as_deref()
+        .map(disk::Baseline::Git)
+        .or_else(|| cli.previous.as_deref().map(disk::Baseline::Folder));
+    let mut report = disk::scan_review(Path::new(&cli.input), cli.root.as_deref(), site, baseline)?;
     if cli.external {
         report.check_external(cli.limit.unwrap_or(25));
     }
@@ -178,7 +209,12 @@ fn check_links(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
 }
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
-    if cli.links || cli.external || cli.site.is_some() {
+    if cli.links
+        || cli.external
+        || cli.site.is_some()
+        || cli.previous.is_some()
+        || cli.history.is_some()
+    {
         return check_links(cli);
     }
     if cli.root.is_some() {

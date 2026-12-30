@@ -1,6 +1,6 @@
 //! Native project discovery and optional HTTP checks. No destination strings
 //! enter the file walker. Ignore symbolic links, devices and generated trees.
-use super::{excluded, markdown, review_project, File, Kind, Project, Report, Status};
+use super::{excluded, markdown, review_with_history, File, Kind, Project, Report, Status};
 use std::{fs, io, path::Path};
 
 pub fn scan(input: &Path, root: Option<&Path>) -> Result<Report, Box<dyn std::error::Error>> {
@@ -11,6 +11,20 @@ pub fn scan_with_site(
     input: &Path,
     root: Option<&Path>,
     site: Option<(&Path, super::site::Generator)>,
+) -> Result<Report, Box<dyn std::error::Error>> {
+    scan_review(input, root, site, None)
+}
+
+pub enum Baseline<'a> {
+    Git(&'a str),
+    Folder(&'a Path),
+}
+
+pub fn scan_review(
+    input: &Path,
+    root: Option<&Path>,
+    site: Option<(&Path, super::site::Generator)>,
+    baseline: Option<Baseline>,
 ) -> Result<Report, Box<dyn std::error::Error>> {
     if input.is_symlink() {
         return Err("Choose a regular Markdown file or directory".into());
@@ -49,6 +63,27 @@ pub fn scan_with_site(
             Ok((path, gen))
         })
         .transpose()?;
+    let previous = match baseline {
+        None => None,
+        Some(Baseline::Git(rev)) => Some(super::git::load(&root, rev)?),
+        Some(Baseline::Folder(dir)) => {
+            if dir.is_symlink() || !dir.is_dir() {
+                return Err("Choose a previous Markdown folder".into());
+            }
+            let dir = dir.canonicalize()?;
+            if root.starts_with(&dir) || dir.starts_with(&root) {
+                return Err("The current and previous Markdown trees must be separate".into());
+            }
+            Some(super::history::Previous {
+                revision: dir
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+                files: collect(&dir, None, markdown)?,
+            })
+        }
+    };
     let files = collect(&root, site.as_ref().map(|(p, _)| p.as_path()), markdown)?;
     let build = site
         .map(|(path, generator)| -> io::Result<_> {
@@ -58,7 +93,12 @@ pub fn scan_with_site(
             })
         })
         .transpose()?;
-    Ok(review_project(Project { files }, source.as_deref(), build)?)
+    Ok(review_with_history(
+        Project { files },
+        source.as_deref(),
+        build,
+        previous,
+    )?)
 }
 
 fn collect(root: &Path, skip: Option<&Path>, read: fn(&str) -> bool) -> io::Result<Vec<File>> {

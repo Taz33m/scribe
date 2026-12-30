@@ -2,6 +2,9 @@
 //! manifest. A link can never cause a filesystem read or a network request.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod disk;
+#[cfg(not(target_arch = "wasm32"))]
+mod git;
+pub mod history;
 mod index;
 mod resolve;
 pub mod site;
@@ -58,6 +61,8 @@ pub struct Link {
     pub http_status: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub build: Option<site::Evidence>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history: Option<history::Evidence>,
 }
 
 #[derive(Serialize, Debug)]
@@ -66,6 +71,8 @@ pub struct Report {
     pub links: Vec<Link>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site: Option<site::Summary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history: Option<history::Summary>,
 }
 
 impl Report {
@@ -108,8 +115,12 @@ pub fn review_project(
     source: Option<&str>,
     site: Option<site::Build>,
 ) -> Result<Report, String> {
+    review_with_history(project, source, site, None)
+}
+
+fn index(project: &[File]) -> Result<Index, String> {
     let mut files = Index::new();
-    for file in project.files {
+    for file in project {
         if file.path.contains(['\\', '\0'])
             || file.path.split('/').any(|s| matches!(s, "" | "." | ".."))
         {
@@ -120,6 +131,16 @@ pub fn review_project(
             return Err(format!("Duplicate project path: {:?}", file.path));
         }
     }
+    Ok(files)
+}
+
+pub fn review_with_history(
+    project: Project,
+    source: Option<&str>,
+    site: Option<site::Build>,
+    previous: Option<history::Previous>,
+) -> Result<Report, String> {
+    let files = index(&project.files)?;
     // A moved source can be suggested only when the filename uniquely identifies
     // a document. Never silently treat an inferred replacement as a valid target.
     let mut names = BTreeMap::new();
@@ -136,6 +157,7 @@ pub fn review_project(
         documents: 0,
         links: vec![],
         site: None,
+        history: None,
     };
     for (path, doc) in &files {
         let Some(doc) = doc else { continue };
@@ -152,8 +174,19 @@ pub fn review_project(
     if report.documents == 0 {
         return Err("No Markdown documents found".into());
     }
+    if let Some(old) = previous {
+        report.history = Some(history::repair(
+            &files,
+            &project.files,
+            &mut report.links,
+            old,
+        )?);
+    }
     if let Some(build) = site {
         report.site = Some(site::compare(&files, &mut report.links, build)?);
+    }
+    if let Some(summary) = &mut report.history {
+        summary.suggested = report.links.iter().filter(|l| l.history.is_some()).count();
     }
     Ok(report)
 }

@@ -3,7 +3,8 @@ name = "scribe"
 version = "0.1.0"
 edition = "2021"
 authors = ["Tazeem Mahashin"]
-description = "A deterministic, Rust-based semantic Markdown engine"
+description = "Check Markdown links against Git history and built MkDocs or mdBook sites"
+homepage = "https://taz33m.github.io/scribe/"
 license = "MIT"
 repository = "https://github.com/Taz33m/scribe"
 

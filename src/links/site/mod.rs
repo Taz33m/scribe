@@ -408,20 +408,48 @@ pub(super) fn compare(
         return Err("No source pages matched this build. Choose the HTML output root.".into());
     }
     for item in links {
-        let Some(v) = compare_link(&files, &routes, item) else {
+        let verdict = compare_link(&files, &routes, item);
+        // A source-level repair must also have a real destination in this
+        // build, even when the original path no longer exists in either tree.
+        let mut confirmed = None;
+        if item.history.is_some() {
+            let hint = item.suggestion.take().unwrap();
+            let candidate = super::resolve::resolve(
+                sources,
+                &BTreeMap::new(),
+                &item.source,
+                item.line,
+                item.column,
+                &hint,
+            );
+            let broken = verdict.as_ref().is_none_or(|v| v.status == Status::Broken);
+            if broken
+                && compare_link(&files, &routes, &candidate).is_some_and(|v| v.status == Status::Ok)
+            {
+                confirmed = Some(hint);
+            } else {
+                item.history = None;
+            }
+        }
+        let Some(v) = verdict else {
+            if confirmed.is_some() {
+                item.suggestion = confirmed;
+            }
             continue;
         };
         // Keep an earlier heading hint only if it also resolves in the output.
-        item.suggestion = anchor_hint(&files, &item.url, &v).or_else(|| {
-            let hint = item.suggestion.as_ref()?;
-            let (before, fragment) = hint.split_once('#')?;
-            let target = files.get(v.path.as_ref()?)?.as_ref()?;
-            (v.reason == "Missing anchor in built HTML"
-                && !hint.contains('?')
-                && item.url.split_once('#')?.0 == before
-                && target.anchors.contains(&decoded(fragment).ok()?))
-            .then(|| hint.clone())
-        });
+        item.suggestion = confirmed
+            .or_else(|| anchor_hint(&files, &item.url, &v))
+            .or_else(|| {
+                let hint = item.suggestion.as_ref()?;
+                let (before, fragment) = hint.split_once('#')?;
+                let target = files.get(v.path.as_ref()?)?.as_ref()?;
+                (v.reason == "Missing anchor in built HTML"
+                    && !hint.contains('?')
+                    && item.url.split_once('#')?.0 == before
+                    && target.anchors.contains(&decoded(fragment).ok()?))
+                .then(|| hint.clone())
+            });
         item.build = Some(Evidence {
             source_status: item.status,
             source_target_line: item.target_line,

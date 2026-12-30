@@ -75,7 +75,7 @@ fn resolve_path(
     }
 }
 
-fn moved_path(source: &str, new_path: &str) -> String {
+pub(super) fn moved_path(source: &str, new_path: &str) -> String {
     let mut dirs = source.split('/').collect::<Vec<_>>();
     dirs.pop();
     let target = new_path.split('/').collect::<Vec<_>>();
@@ -119,6 +119,7 @@ pub(super) fn resolve(
         suggestion: None,
         http_status: None,
         build: None,
+        history: None,
     };
     if url.starts_with("//") {
         link.kind = Kind::Other;

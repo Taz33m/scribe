@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { strict as assert } from "node:assert";
 import { initSync, analyze, review_links } from "../web/pkg/scribe.js";
 
@@ -63,4 +63,34 @@ try {
   console.log("Native and WebAssembly folder reports match");
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+
+// The previous-folder workflow uses the same history evidence in both builds.
+const pair = mkdtempSync(join(tmpdir(), "scribe-history-"));
+try {
+  const text = "The conductor closes the gates three minutes before the scheduled departure time.";
+  const versions = ["before", "after"].map((version, i) => {
+    const folder = join(pair, version);
+    mkdirSync(folder);
+    const docs = [
+      { path: "index.md", text: "[Rules](train.md#closing)" },
+      { path: "train.md", text: "# " + (i ? "Boarding" : "Closing") + "\n" + text },
+    ];
+    for (const doc of docs) writeFileSync(join(folder, doc.path), doc.text);
+    return docs;
+  });
+  const cli = spawnSync(process.argv[2], [
+    join(pair, "after"), "--previous", join(pair, "before"), "-f", "json",
+  ]);
+  assert.equal(cli.status, 1);
+  const wasm = JSON.parse(review_links(JSON.stringify({
+    files: versions[1],
+    previous: { files: versions[0], revision: "before" },
+  })));
+  assert.equal(wasm.history.suggested, 1);
+  assert.equal(wasm.links[0].suggestion, "train.md#boarding");
+  assert.deepStrictEqual(wasm, JSON.parse(cli.stdout));
+  console.log("Native and WebAssembly history reports match");
+} finally {
+  rmSync(pair, { recursive: true, force: true });
 }
